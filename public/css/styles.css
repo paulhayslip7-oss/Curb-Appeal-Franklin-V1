@@ -91,7 +91,7 @@ input[type=file] { padding: 9px; }
 
 /* Hero */
 .hero { background: var(--green-900); color: #fff; padding: clamp(48px, 8vw, 112px) 0 clamp(56px, 9vw, 120px); }
-.hero .container { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
+.hero .container { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
 @media (max-width: 900px) { .hero .container { grid-template-columns: 1fr; } .plat { max-width: 460px; } }
 .hero .eyebrow { color: var(--clay-light); }
 .hero h1 { color: #f6f3ec; font-weight: 400; }

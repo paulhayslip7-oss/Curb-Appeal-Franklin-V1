@@ -92,42 +92,169 @@
             <a class="btn outline-light" href="/services/">Explore our services</a>
           </div>
         </div>
-        <div class="plat" aria-hidden="true">
-          <svg viewBox="0 0 420 380" xmlns="http://www.w3.org/2000/svg" font-family="'Plex Mono', ui-monospace, monospace" font-size="9" fill="#141c17">
+        <div class="plat" role="img" aria-label="Illustration: a young man in a cap mows stripes into the lawn in front of the Franklin Theatre on Main Street, its marquee reading Now Showing: A Fresh Cut, while a Bernese mountain dog watches from the sidewalk.">
+          <svg aria-hidden="true" viewBox="0 0 420 380" xmlns="http://www.w3.org/2000/svg" font-family="'Plex Mono', ui-monospace, monospace" font-size="9" fill="#141c17" stroke-linejoin="round" stroke-linecap="round">
             <defs>
-              <pattern id="turf" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="6" height="6" fill="#dfe8d8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#9db894" stroke-width="1.4"/></pattern>
-              <pattern id="pave" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#e8e1d0"/><path d="M0 8L8 0" stroke="#bdb39b" stroke-width=".8"/></pattern>
+              <pattern id="brick" width="12" height="6" patternUnits="userSpaceOnUse"><rect width="12" height="6" fill="#b4644a"/><path d="M0 .4H12M0 3.4H12M3 .4V3.4M9 3.4V6.4" stroke="#9a5139" stroke-width=".7"/></pattern>
+              <pattern id="brick2" width="12" height="6" patternUnits="userSpaceOnUse"><rect width="12" height="6" fill="#d9c7a4"/><path d="M0 .4H12M0 3.4H12M3 .4V3.4M9 3.4V6.4" stroke="#c6b18a" stroke-width=".7"/></pattern>
+              <clipPath id="scene"><rect x="1" y="31" width="418" height="348"/></clipPath>
             </defs>
-            <rect x="1" y="1" width="418" height="378" fill="none" stroke="#141c17" stroke-width="1"/>
-            <text x="14" y="22" letter-spacing="1">SHEET 01 — YOUR PROPERTY, MEASURED</text>
+          
+            <!-- frame + title, as on the original sheet -->
+            <rect x="1" y="1" width="418" height="378" fill="#f4f0e6" stroke="#141c17"/>
+            <text x="14" y="22" letter-spacing="1">SHEET 01 — MAIN STREET, FRANKLIN</text>
+            <text x="358" y="22" letter-spacing="1" fill="#7f6330">TENN.</text>
             <line x1="14" y1="30" x2="406" y2="30" stroke="#16211a" stroke-width=".8"/>
-            <!-- street -->
-            <rect x="14" y="300" width="392" height="26" fill="#d9d2c0"/>
-            <line x1="14" y1="313" x2="406" y2="313" stroke="#fff" stroke-width="1.2" stroke-dasharray="10 8"/>
-            <!-- lot -->
-            <polygon points="70,62 350,54 356,296 64,296" fill="url(#turf)" stroke="#16211a" stroke-width="1.6" stroke-dasharray="7 4"/>
-            <!-- drive + walk -->
-            <polygon points="262,198 306,198 310,296 258,296" fill="url(#pave)" stroke="#16211a" stroke-width=".8"/>
-            <rect x="186" y="212" width="12" height="84" fill="url(#pave)" stroke="#16211a" stroke-width=".8"/>
-            <!-- house -->
-            <polygon points="140,118 312,118 312,198 232,198 232,212 140,212" fill="#16211a"/>
-            <line x1="140" y1="165" x2="312" y2="165" stroke="#f4f0e6" stroke-width=".8" opacity=".5"/>
-            <!-- shrubs -->
-            <g fill="#1f4d2e">
-              <circle cx="128" cy="222" r="6"/><circle cx="146" cy="224" r="6"/><circle cx="164" cy="224" r="6"/><circle cx="212" cy="224" r="6"/><circle cx="228" cy="224" r="6"/>
-              <circle cx="92" cy="84" r="9"/><circle cx="112" cy="80" r="7"/><circle cx="326" cy="80" r="9"/><circle cx="330" cy="104" r="7"/><circle cx="88" cy="150" r="7"/><circle cx="88" cy="170" r="7"/>
+          
+            <g clip-path="url(#scene)">
+              <!-- sky -->
+              <circle cx="352" cy="74" r="20" fill="#ecdcb0"/>
+              <g fill="none" stroke="#16211a" stroke-width="1"><path d="M52 66q4-4 8 0q4-4 8 0"/><path d="M76 56q3-3 6 0q3-3 6 0"/></g>
+              <path d="M250 60h36a8 8 0 0 0-14-7a10 10 0 0 0-18 3a5 5 0 0 0-4 4z" fill="#fff" stroke="#16211a" stroke-width="1"/>
+          
+              <!-- far back: courthouse cupola and treetops -->
+              <g stroke="#16211a" stroke-width=".9">
+                <rect x="40" y="104" width="22" height="30" fill="#e7e0cf"/>
+                <path d="M40 104h22l-3-8h-16z" fill="#e7e0cf"/>
+                <path d="M43 96c0-10 16-10 16 0z" fill="#c7d3bd"/>
+                <path d="M51 86v-6" fill="none"/><circle cx="51" cy="78" r="1.8" fill="#a98a4b"/>
+                <path d="M45 112v14M51 112v14M57 112v14" fill="none" stroke-width=".7"/>
+              </g>
+          
+              <!-- left storefront: pale brick, green awning -->
+              <g stroke="#16211a" stroke-width="1.1">
+                <rect x="10" y="132" width="106" height="120" fill="url(#brick2)"/>
+                <rect x="7" y="126" width="112" height="8" fill="#f4f0e6"/>
+                <g fill="#1c4229"><rect x="22" y="146" width="16" height="24" rx="8" ry="8"/><rect x="55" y="146" width="16" height="24" rx="8" ry="8"/><rect x="88" y="146" width="16" height="24" rx="8" ry="8"/></g>
+                <rect x="18" y="210" width="90" height="42" fill="#2a3b30"/>
+                <path d="M18 216h90M63 210v42" stroke="#a98a4b" fill="none"/>
+                <path d="M14 194h98l-6 16h-86z" fill="#f4f0e6"/>
+                <path d="M26 194l-2 16M38 194v16M50 194v16M62 194v16M74 194v16M86 194v16M98 194l2 16" stroke="#1c4229" stroke-width="5" fill="none"/>
+                <path d="M14 194h98l-6 16h-86z" fill="none"/>
+              </g>
+          
+              <!-- the Franklin Theatre -->
+              <g stroke="#16211a" stroke-width="1.2">
+                <rect x="118" y="100" width="150" height="152" fill="url(#brick)"/>
+                <path d="M114 100h158v-8h-158z" fill="#e7e0cf"/>
+                <path d="M126 92l8-8h118l8 8" fill="#e7e0cf"/>
+                <!-- upper windows -->
+                <g fill="#f4f0e6"><path d="M134 120h20v26h-20z"/><path d="M232 120h20v26h-20z"/></g>
+                <path d="M144 120v26M134 133h20M242 120v26M232 133h20" fill="none" stroke-width=".8"/>
+                <!-- marquee -->
+                <path d="M126 186h134l-8 30h-118z" fill="#f4f0e6"/>
+                <rect x="138" y="190" width="110" height="20" fill="#fff" stroke-width=".9"/>
+                <text x="193" y="198.5" text-anchor="middle" font-size="5.6" letter-spacing="1.2" stroke="none" fill="#7f6330">NOW SHOWING</text>
+                <text x="193" y="207.5" text-anchor="middle" font-size="7.6" font-weight="500" letter-spacing="1.4" stroke="none">A FRESH CUT</text>
+                <g fill="#a98a4b" stroke="none"><circle cx="132" cy="189" r="1.4"/><circle cx="140" cy="189" r="1.4"/><circle cx="248" cy="189" r="1.4"/><circle cx="256" cy="189" r="1.4"/></g>
+                <!-- doors -->
+                <rect x="146" y="222" width="94" height="30" fill="#2a3b30"/>
+                <path d="M169 222v30M193 222v30M217 222v30" stroke="#a98a4b" fill="none"/>
+                <!-- vertical blade sign -->
+                <path d="M180 60h26v124h-26z" fill="#1c4229"/>
+                <path d="M184 64h18v116h-18z" fill="none" stroke="#a98a4b" stroke-width=".8"/>
+                <path d="M186 60l7-10l7 10" fill="#a98a4b"/>
+                <g font-family="'Instrument', system-ui, sans-serif" font-weight="700" font-size="11.5" fill="#f6f3ec" stroke="none" text-anchor="middle">
+                  <text x="193" y="79">F</text><text x="193" y="93">R</text><text x="193" y="107">A</text><text x="193" y="121">N</text><text x="193" y="135">K</text><text x="193" y="149">L</text><text x="193" y="163">I</text><text x="193" y="177">N</text>
+                </g>
+              </g>
+          
+              <!-- right storefront: green paint, brass-striped awning -->
+              <g stroke="#16211a" stroke-width="1.1">
+                <rect x="270" y="124" width="140" height="128" fill="#3f7a4f"/>
+                <rect x="267" y="118" width="146" height="8" fill="#f4f0e6"/>
+                <g fill="#f4f0e6"><rect x="284" y="138" width="22" height="28"/><rect x="328" y="138" width="22" height="28"/><rect x="372" y="138" width="22" height="28"/></g>
+                <path d="M295 138v28M339 138v28M383 138v28" fill="none" stroke-width=".8"/>
+                <rect x="280" y="210" width="88" height="42" fill="#2a3b30"/>
+                <rect x="378" y="214" width="22" height="38" fill="#e7e0cf"/>
+                <path d="M276 190h96l-6 18h-84z" fill="#f4f0e6"/>
+                <path d="M288 190l-2 18M300 190v18M312 190v18M324 190v18M336 190v18M348 190v18M360 190l2 18" stroke="#a98a4b" stroke-width="5" fill="none"/>
+                <path d="M276 190h96l-6 18h-84z" fill="none"/>
+              </g>
+          
+              <!-- sidewalk and curb -->
+              <rect x="0" y="252" width="420" height="14" fill="#e8e1d0" stroke="#16211a" stroke-width="1"/>
+              <path d="M60 252v14M140 252v14M220 252v14M300 252v14M380 252v14" stroke="#c9bfa8" stroke-width=".8"/>
+          
+              <!-- street lamp -->
+              <g stroke="#16211a" stroke-width="1.1">
+                <path d="M122 262V180" stroke-width="2.4"/>
+                <path d="M116 262h12" stroke-width="2.4"/>
+                <path d="M115 180h14l-2-14h-10z" fill="#f4f0e6"/>
+                <path d="M114 166h16l-8-6z" fill="#1c4229"/>
+              </g>
+          
+              <!-- planter -->
+              <g stroke="#16211a" stroke-width="1"><path d="M262 252h16l-2 10h-12z" fill="#a98a4b"/><circle cx="266" cy="247" r="5" fill="#3f7a4f"/><circle cx="274" cy="246" r="5" fill="#1f4d2e"/></g>
+          
+              <!-- the lawn: rows already mown, the middle row half done -->
+              <rect x="0" y="266" width="420" height="36" fill="#b6cf9f"/>
+              <rect x="0" y="302" width="420" height="36" fill="#93b47e"/>
+              <rect x="0" y="338" width="420" height="42" fill="#b6cf9f"/>
+              <rect x="0" y="302" width="150" height="36" fill="#86a872"/>
+              <g stroke="#5e7f4c" stroke-width="1" fill="none">
+                <path d="M12 336l2-7 2 7M30 334l2-8 2 8M48 337l2-7 2 7M66 335l2-8 2 8M84 337l2-7 2 7M102 334l2-8 2 8M120 336l2-7 2 7M138 335l2-8 2 8"/>
+                <path d="M22 322l2-7 2 7M58 320l2-8 2 8M94 323l2-7 2 7M130 321l2-8 2 8"/>
+              </g>
+              <path d="M0 266H420M0 302H150M0 338H420" stroke="#16211a" stroke-width=".6" opacity=".35"/>
+          
+              <!-- clippings flying from the mower -->
+              <g stroke="#16211a" stroke-width="1.2"><path d="M104 310h12M98 317h14M106 324h10"/></g>
+          
+              <!-- the lawn boy -->
+              <g stroke="#16211a" stroke-width="1.5">
+                <!-- mower -->
+                <path d="M179 279L166 312" fill="none" stroke-width="2"/>
+                <path d="M176 276l7 6" fill="none" stroke-width="2.4"/>
+                <path d="M124 312h48v10a4 4 0 0 1-4 4h-40a4 4 0 0 1-4-4z" fill="#1c4229"/>
+                <rect x="138" y="303" width="18" height="9" rx="2" fill="#a98a4b"/>
+                <circle cx="132" cy="328" r="5" fill="#141c17"/><circle cx="164" cy="328" r="5" fill="#141c17"/>
+                <circle cx="132" cy="328" r="1.6" fill="#f4f0e6" stroke="none"/><circle cx="164" cy="328" r="1.6" fill="#f4f0e6" stroke="none"/>
+                <!-- legs and shoes (back leg first) -->
+                <path d="M200 298l8 30" fill="none" stroke-width="7"/>
+                <path d="M200 298l8 30" fill="none" stroke="#e9c9a6" stroke-width="4.4"/>
+                <path d="M204 328h10a3 3 0 0 1 0 5h-12z" fill="#f4f0e6"/>
+                <path d="M212 298l-10 28" fill="none" stroke-width="7"/>
+                <path d="M212 298l-10 28" fill="none" stroke="#e9c9a6" stroke-width="4.4"/>
+                <path d="M196 326h10a3 3 0 0 1 0 5h-12z" fill="#f4f0e6"/>
+                <!-- shorts -->
+                <path d="M196 288h24l2 14h-12l-2-4-2 4h-12z" fill="#d9c391"/>
+                <!-- shirt -->
+                <path d="M198 260c2-6 18-6 20 0l4 30h-28z" fill="#3f7a4f"/>
+                <!-- arms to the handle -->
+                <path d="M201 266c-6 6-14 10-20 12" fill="none" stroke-width="6"/>
+                <path d="M201 266c-6 6-14 10-20 12" fill="none" stroke="#3f7a4f" stroke-width="3.4"/>
+                <path d="M212 268c-6 8-18 12-30 12" fill="none" stroke-width="5.4"/>
+                <path d="M212 268c-6 8-18 12-30 12" fill="none" stroke="#e9c9a6" stroke-width="2.9"/>
+                <!-- head, cap, ear -->
+                <circle cx="209" cy="246" r="10" fill="#e9c9a6"/>
+                <path d="M199 243c0-9 20-10 20 0z" fill="#a98a4b"/>
+                <path d="M201 242h-9" stroke-width="2.6"/>
+                <circle cx="203" cy="248" r=".9" fill="#141c17" stroke="none"/>
+                <path d="M202 252q2 1.6 4 0" fill="none" stroke-width="1"/>
+                <path d="M213 247a2 2.4 0 0 1 0 4" fill="#e9c9a6" stroke-width="1"/>
+              </g>
+          
+              <!-- a Bernese mountain dog, supervising -->
+              <g stroke="#16211a" stroke-width="1.2">
+                <path d="M336 264c-2-14 4-24 14-24s14 10 12 24z" fill="#141c17"/>
+                <path d="M346 264c0-8 2-14 4-16 2 2 4 8 4 16z" fill="#f4f0e6" stroke-width=".9"/>
+                <circle cx="352" cy="234" r="9" fill="#141c17"/>
+                <path d="M352 226v8" stroke="#f4f0e6" stroke-width="2.2"/>
+                <path d="M345 235a4 4 0 0 0 7 5a4 4 0 0 0 7-5" fill="#f4f0e6" stroke-width=".8"/>
+                <path d="M345 236a3 3 0 0 0 2 4M359 236a3 3 0 0 1-2 4" stroke="#b4644a" stroke-width="1.6" fill="none"/>
+                <path d="M343 229c-4 2-5 8-3 10M361 229c4 2 5 8 3 10" fill="#141c17"/>
+                <circle cx="352" cy="238.5" r="1.2" fill="#141c17" stroke="none"/>
+                <circle cx="348.6" cy="232.5" r=".9" fill="#f4f0e6" stroke="none"/><circle cx="355.4" cy="232.5" r=".9" fill="#f4f0e6" stroke="none"/>
+                <path d="M362 262c6 0 8-4 8-8" fill="none" stroke-width="3"/>
+              </g>
+              <!-- callouts, as on the original sheet -->
+              <g stroke="#957538" stroke-width="1" fill="none"><path d="M60 322V370"/><path d="M290 320V370"/></g>
+              <g fill="#7f6330"><circle cx="60" cy="322" r="2.5"/><circle cx="290" cy="320" r="2.5"/></g>
+              <text x="67" y="359" fill="#7f6330">BEFORE</text><text x="67" y="371" font-weight="500" font-size="10">UNCUT</text>
+              <text x="297" y="359" fill="#7f6330">AFTER</text><text x="297" y="371" font-weight="500" font-size="10">FRESH CUT</text>
             </g>
-            <!-- corner pins -->
-            <g fill="#f4f0e6" stroke="#957538" stroke-width="2.4"><rect x="65" y="57" width="10" height="10"/><rect x="345" y="49" width="10" height="10"/><rect x="351" y="291" width="10" height="10"/><rect x="59" y="291" width="10" height="10"/></g>
-            <!-- callouts -->
-            <g stroke="#957538" stroke-width="1" fill="none"><path d="M104 262H40V346"/><path d="M284 250H384V346"/><path d="M92 84H30"/></g>
-            <g fill="#7f6330"><circle cx="104" cy="262" r="2.5"/><circle cx="284" cy="250" r="2.5"/><circle cx="92" cy="84" r="2.5"/></g>
-            <text x="14" y="78" fill="#7f6330">SHRUBS</text><text x="14" y="90" font-weight="500" font-size="11">× 27</text>
-            <text x="14" y="358" fill="#7f6330">LAWN</text><text x="14" y="371" font-weight="500" font-size="11">9,510 SQ FT</text>
-            <text x="300" y="358" fill="#7f6330">HARD SURFACE</text><text x="300" y="371" font-weight="500" font-size="11">1,240 SQ FT</text>
-            <text x="160" y="358" fill="#7f6330">LOT</text><text x="160" y="371" font-weight="500" font-size="11">0.27 ACRE</text>
-            <!-- north -->
-            <g transform="translate(388 52)" stroke="#16211a" stroke-width="1.2" fill="none"><path d="M0 14V-8M-5 -2L0 -9L5 -2"/></g><text x="384" y="76">N</text>
+            <rect x="1" y="1" width="418" height="378" fill="none" stroke="#141c17"/>
           </svg>
         </div>
       </div>
