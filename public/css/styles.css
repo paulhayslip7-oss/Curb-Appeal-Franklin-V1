@@ -485,8 +485,8 @@ details summary { cursor: pointer; min-height: 30px; }
    Logo: the script mark with the service area set beneath it.
    ====================================================================== */
 .logo { flex-direction: column; align-items: flex-start; gap: 0; }
-.logo .logo-script { line-height: 1.15; }
-.logo .logo-sub { font-size: .56rem; letter-spacing: .2em; margin: 1px 0 0 3px; }
+.logo .logo-script { line-height: 1.15; position: relative; top: -3px; }
+.logo .logo-sub { font-size: .56rem; letter-spacing: .2em; margin: 2px 0 0 3px; }
 @media (max-width: 430px) { .logo { gap: 0; } .logo .logo-sub { font-size: .5rem; letter-spacing: .16em; } }
 
 /* Anything linked to by #id clears the sticky header */
