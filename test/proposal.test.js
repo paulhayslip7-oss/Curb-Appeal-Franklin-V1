@@ -10,10 +10,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'curb-proposal-'));
 const app = createApp(fileStore(dir), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1' });
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-function client() {
+function client(ip) {
   let cookie = '';
   return async (method, url, body) => {
-    const headers = { cookie, host: 'site.test', origin: 'http://site.test' };
+    const headers = { cookie, host: 'site.test', origin: 'http://site.test', ...(ip ? { 'x-forwarded-for': ip } : {}) };
     if (body) headers['content-type'] = 'application/json';
     const res = await app(new Request(`http://site.test${url}`, { method, headers, body: body ? JSON.stringify(body) : undefined }));
     const set = res.headers.get('set-cookie');
@@ -60,12 +60,19 @@ test('get started form: every field is required and the inquiry lands in the pip
   assert.equal(p.inquiry.wantsCore, true);
   assert.deepEqual(p.selections.addons, { patioDetail: true });
   assert.equal(p.status, 'lead');
+  assert.equal(p.inquiry.services, undefined, 'older forms send keys only');
+
+  const named = { ...good, address: '14 Sample Ct, Franklin, TN', services: ['mowing', 'leaves'], serviceLabels: ['Year-Round Care Plan', 'Leaf Removal & Cleanups'] };
+  assert.equal((await client()('POST', '/api/inquiries', named)).status, 201);
+  const q = (await owner('GET', '/api/admin/properties')).data.properties.find((x) => x.address === named.address);
+  assert.deepEqual(q.inquiry.services, ['Year-Round Care Plan', 'Leaf Removal & Cleanups']);
+  assert.equal(q.inquiry.wantsCore, true);
 });
 
 test('commercial get started form: needs a business name and keeps what was asked for', async () => {
   const good = { kind: 'commercial', business: 'Main Street Dental', propertyType: 'Medical or dental office', firstName: 'Casey', lastName: 'Lane', phone: '(615) 555-0190', email: 'casey@example.com', address: '200 Main St, Franklin, TN', services: ['Year-Round Grounds Care', 'Seasonal Color'], notes: 'Two buildings.' };
-  assert.equal((await client()('POST', '/api/inquiries', { ...good, business: '' })).status, 400);
-  assert.equal((await client()('POST', '/api/inquiries', good)).status, 201);
+  assert.equal((await client('203.0.113.9')('POST', '/api/inquiries', { ...good, business: '' })).status, 400);
+  assert.equal((await client('203.0.113.9')('POST', '/api/inquiries', good)).status, 201);
   const p = (await owner('GET', '/api/admin/properties')).data.properties.find((x) => x.address === good.address);
   assert.equal(p.inquiry.kind, 'commercial');
   assert.equal(p.inquiry.business, 'Main Street Dental');

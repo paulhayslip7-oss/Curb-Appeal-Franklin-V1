@@ -209,7 +209,9 @@ export function createApp(store, env = {}) {
         agreement: null,
         inquiry: {
           name: `${first} ${last}`, phone, email, wantsCore: !commercial && keys.includes('mowing'), at: new Date().toISOString(),
-          ...(commercial ? { kind: 'commercial', business, propertyType: str(b.propertyType, 60), services: keys, notes: str(b.notes, 1500) } : {}),
+          ...(commercial
+            ? { kind: 'commercial', business, propertyType: str(b.propertyType, 60), services: keys, notes: str(b.notes, 1500) }
+            : Array.isArray(b.serviceLabels) ? { services: b.serviceLabels.slice(0, 20).map((l) => str(l, 60)).filter(Boolean) } : {}),
         },
         messages: [],
         createdAt: new Date().toISOString(),

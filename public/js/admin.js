@@ -98,7 +98,7 @@ function detailHtml() {
           <h2 style="font-size:1.7rem">Website inquiry</h2>
           ${p.inquiry.kind === 'commercial' ? `<dl class="kv"><dt>Type</dt><dd>Commercial</dd><dt>Business</dt><dd>${esc(p.inquiry.business)}</dd>${p.inquiry.propertyType ? `<dt>Property</dt><dd>${esc(p.inquiry.propertyType)}</dd>` : ''}</dl>` : ''}
           <p class="small muted">Sent ${esc(fmtDate(p.inquiry.at, { month: 'short', day: 'numeric', year: 'numeric' }))} from the ${p.inquiry.kind === 'commercial' ? 'commercial ' : ''}Get started form. Interested in:</p>
-          <ul class="checks" style="margin-bottom:0">${(p.inquiry.kind === 'commercial' ? p.inquiry.services || [] : [...(p.inquiry.wantsCore ? [CORE.label] : []), ...ADDONS.filter((a) => p.selections.addons[a.key]).map((a) => a.label)]).map((l) => `<li>${esc(l)}</li>`).join('') || '<li class="skip">Nothing ticked</li>'}</ul>
+          <ul class="checks" style="margin-bottom:0">${(p.inquiry.services ? p.inquiry.services : [...(p.inquiry.wantsCore ? [CORE.label] : []), ...ADDONS.filter((a) => p.selections.addons[a.key]).map((a) => a.label)]).map((l) => `<li>${esc(l)}</li>`).join('') || '<li class="skip">Nothing ticked</li>'}</ul>
           ${p.inquiry.notes ? `<div class="note">${esc(p.inquiry.notes)}</div>` : ''}
           <p class="small muted" style="margin:12px 0 0">The property hasn't been measured yet, so the figures below are placeholders. Enter measurements after you walk it.</p>
         </div>` : ''}
