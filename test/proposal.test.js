@@ -61,3 +61,16 @@ test('get started form: every field is required and the inquiry lands in the pip
   assert.deepEqual(p.selections.addons, { patioDetail: true });
   assert.equal(p.status, 'lead');
 });
+
+test('commercial get started form: needs a business name and keeps what was asked for', async () => {
+  const good = { kind: 'commercial', business: 'Main Street Dental', propertyType: 'Medical or dental office', firstName: 'Casey', lastName: 'Lane', phone: '(615) 555-0190', email: 'casey@example.com', address: '200 Main St, Franklin, TN', services: ['Year-Round Grounds Care', 'Seasonal Color'], notes: 'Two buildings.' };
+  assert.equal((await client()('POST', '/api/inquiries', { ...good, business: '' })).status, 400);
+  assert.equal((await client()('POST', '/api/inquiries', good)).status, 201);
+  const p = (await owner('GET', '/api/admin/properties')).data.properties.find((x) => x.address === good.address);
+  assert.equal(p.inquiry.kind, 'commercial');
+  assert.equal(p.inquiry.business, 'Main Street Dental');
+  assert.deepEqual(p.inquiry.services, ['Year-Round Grounds Care', 'Seasonal Color']);
+  assert.equal(p.inquiry.wantsCore, false);
+  assert.deepEqual(p.selections.addons, {});
+  assert.equal(p.status, 'lead');
+});

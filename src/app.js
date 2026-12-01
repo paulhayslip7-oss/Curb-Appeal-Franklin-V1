@@ -183,8 +183,12 @@ export function createApp(store, env = {}) {
       if (phone.replace(/\D/g, '').length < 7) bad('Please enter a phone number.');
       if (!isEmail(email)) bad('Please enter a valid email address.');
       if (address.length < 5) bad('Please enter the address for service.');
-      const keys = Array.isArray(b.services) ? b.services.map(String) : [];
-      const selections = cleanSelections({ addons: Object.fromEntries(keys.map((k) => [k, true])) });
+      const commercial = b.kind === 'commercial';
+      const business = str(b.business, 100);
+      if (commercial && !business) bad('Please enter the business name.');
+      const keys = Array.isArray(b.services) ? b.services.slice(0, 20).map((k) => str(k, 60)).filter(Boolean) : [];
+      // Commercial services are their own list, kept as the labels the visitor ticked.
+      const selections = cleanSelections(commercial ? {} : { addons: Object.fromEntries(keys.map((k) => [k, true])) });
       const measurements = cleanMeasurements({});
       const p = {
         id: newId(),
@@ -203,7 +207,10 @@ export function createApp(store, env = {}) {
         nextVisit: null,
         adminNotes: '',
         agreement: null,
-        inquiry: { name: `${first} ${last}`, phone, email, wantsCore: keys.includes('mowing'), at: new Date().toISOString() },
+        inquiry: {
+          name: `${first} ${last}`, phone, email, wantsCore: !commercial && keys.includes('mowing'), at: new Date().toISOString(),
+          ...(commercial ? { kind: 'commercial', business, propertyType: str(b.propertyType, 60), services: keys, notes: str(b.notes, 1500) } : {}),
+        },
         messages: [],
         createdAt: new Date().toISOString(),
       };

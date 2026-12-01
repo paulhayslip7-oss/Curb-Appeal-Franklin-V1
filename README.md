@@ -9,9 +9,12 @@ A visitor types their address and, in about a minute, sees their property from a
 | Page | Who it's for | What it does |
 | --- | --- | --- |
 | `/` | Prospects | Brand page: about, services, and a "Get started" form that emails the owner and lands in the admin pipeline |
+| `/commercial.html` | Businesses | Commercial grounds care: the year-round standard, services, and a "Request a proposal" form (business name, property type, services) that lands in the admin pipeline tagged "Commercial inquiry" and emails the owner via Netlify Forms (`commercial-inquiry`) |
 | `/estimate.html` | You (unlisted) | The aerial pricing calculator: address → map → measured yard → monthly range. Not linked from the public site |
 | `/portal.html` | Clients & leads | Plan and price, next visit, visit reports (checklist, crew notes, before/after photos), notes to the crew |
 | `/admin.html` | You | Leads pipeline, contact details, confirm price, convert to client, log visits with photos, edit all pricing |
+
+A **Residential / Commercial** switch sits at the top of every public page. To change the commercial services, edit `public/commercial.html`, `public/commercial-get-started.html` and the list at the top of `public/js/commercial.js`.
 
 ## The annual agreement (e-signature)
 
