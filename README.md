@@ -14,7 +14,14 @@ A visitor types their address and, in about a minute, sees their property from a
 | `/portal.html` | Clients & leads | Plan and price, next visit, visit reports (checklist, crew notes, before/after photos), notes to the crew |
 | `/admin.html` | You | Leads pipeline, contact details, confirm price, convert to client, log visits with photos, edit all pricing |
 
-A **Residential / Commercial** switch sits at the top of every public page. The home page's services menu and lawn calendar are plain HTML in `public/index.html` (turning add-ons on or off in Admin → Pricing no longer changes the home page menu); the form's list is at the top of `public/js/home.js` and in `public/get-started.html`. To change the commercial services, edit `public/commercial.html`, `public/commercial-get-started.html` and the list at the top of `public/js/commercial.js`.
+A **Residential / Commercial** switch sits at the top of every public page, above a header with a **Services** mega menu (an accordion on phones).
+
+- `/services/` — every service, the annual maintenance plans, how it works.
+- `/lawn-care-calendar/` — the Middle Tennessee lawn care calendar: seasons, a month-by-month grid that highlights the current month, and an FAQ.
+- **Shared header and footer** are written once in `scripts/partials.mjs`. After changing them, run `node scripts/partials.mjs` to update every page.
+- **Photos:** the Services and Calendar pages have photo spots waiting for images. See `public/img/photos/README.md` for the file names and what each should show; drop a file in and it appears.
+- **Services advertised** are limited to: lawn mowing, comprehensive maintenance, hedge & shrub trimming, landscape bed maintenance, mulch installation, aeration & overseeding, leaf removal, seasonal cleanups, and commercial maintenance. The estimate form lists the same (`public/js/quote.js`, `public/get-started.html`).
+- `sitemap.xml` and `robots.txt` are in `public/`.
 
 ## The annual agreement (e-signature)
 

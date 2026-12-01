@@ -1,15 +1,17 @@
 // The commercial page: the "Request a proposal" form, opened in place.
 // The page itself is complete HTML; this script only adds the pop-up.
 
-import { $, api, esc, initHeader } from './common.js';
+import { $, api, esc } from './common.js';
 
 const SERVICES = [
-  'Year-Round Grounds Care',
-  'Seasonal Color',
-  'Pressure Washing',
-  'Parking Lot Litter Patrol',
-  'Entry & Storefront Detailing',
+  'Year-Round Grounds Maintenance',
+  'Lawn Mowing',
+  'Hedge & Shrub Trimming',
+  'Landscape Bed Maintenance',
+  'Mulch Installation',
   'Aeration & Overseeding',
+  'Leaf Removal',
+  'Seasonal Cleanups',
 ];
 const TYPES = ['Retail or storefront', 'Office', 'Medical or dental office', 'Restaurant', 'Church or school', 'HOA or common area', 'Other'];
 
@@ -111,5 +113,3 @@ document.addEventListener('click', (e) => {
     console.error(err); // fall through to the plain page
   }
 });
-
-initHeader().catch(() => {});

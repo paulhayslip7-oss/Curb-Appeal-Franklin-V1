@@ -18,7 +18,7 @@ const dataDir = process.env.DATA_DIR || path.join(root, 'data');
 const port = Number(process.env.PORT) || 3000;
 const handle = createApp(fileStore(dataDir), process.env);
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const MAX_BODY = 40 * 1024 * 1024;
 
 const server = http.createServer(async (req, res) => {
@@ -38,6 +38,8 @@ const server = http.createServer(async (req, res) => {
     let file = path.join(publicDir, rel);
     if (!file.startsWith(publicDir + path.sep)) { res.writeHead(403).end(); return; }
     if (!path.extname(file) && fs.existsSync(`${file}.html`)) file += '.html'; // /portal -> portal.html
+    // /services -> /services/ (as Netlify does), so relative links stay right
+    if (!path.extname(file) && fs.existsSync(path.join(file, 'index.html'))) { res.writeHead(301, { location: `${url.pathname}/${url.search}` }).end(); return; }
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
     fs.createReadStream(file).pipe(res);

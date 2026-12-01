@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /portal.html
+Disallow: /estimate.html
+Disallow: /thanks.html
+Disallow: /api/
+
+Sitemap: https://curbappealfranklin.com/sitemap.xml
