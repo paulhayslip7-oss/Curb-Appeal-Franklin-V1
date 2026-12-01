@@ -730,3 +730,17 @@ main [id] { scroll-margin-top: 124px; }
 .svc-top .badge.signature { background: var(--green-900); }
 .svc-body { padding-top: 16px; }
 .band.cta-plain p { color: #c3cfc4; }
+
+/* Polaroid stack in the page heroes: three hand-drawn scenes, overlapping.
+   A photo at the back comes forward when clicked (js/polaroids.js). */
+.polaroids { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1 / 1; margin-left: auto; }
+@media (max-width: 900px) { .polaroids { margin: 4px auto 0; max-width: 460px; } }
+.polaroid { position: absolute; width: 76%; margin: 0; padding: 3.2% 3.2% 0; background: #fdfcf8; box-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 18px 36px rgba(0, 0, 0, .42); transform: rotate(var(--r)); transition: left .5s cubic-bezier(.2, .8, .2, 1), top .5s cubic-bezier(.2, .8, .2, 1), transform .5s cubic-bezier(.2, .8, .2, 1); cursor: pointer; }
+.polaroid .snap svg { display: block; width: 100%; height: auto; background: var(--cream); }
+.polaroid figcaption { font: 400 clamp(.9rem, 2.3vw, 1.2rem)/1.2 "Pacifico", "Brush Script MT", cursive; color: var(--green-700); text-align: center; padding: 3.6% 0 5%; transform: rotate(-1.5deg); }
+.polaroid[data-slot="0"] { left: 12%; top: 26%; --r: -2deg; z-index: 3; cursor: default; }
+.polaroid[data-slot="1"] { left: 0; top: 2%; --r: -8deg; z-index: 1; }
+.polaroid[data-slot="2"] { left: 24%; top: 0; --r: 6deg; z-index: 2; }
+.polaroid:not([data-slot="0"]):hover { transform: rotate(var(--r)) translateY(-6px); }
+.polaroid:focus-visible { outline: 2px solid var(--clay-light); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .polaroid { transition: none; } }
