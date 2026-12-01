@@ -716,3 +716,17 @@ main [id] { scroll-margin-top: 124px; }
 .season-strip strong { display: block; font: 500 1.45rem/1.15 var(--serif); margin: 10px 0 2px; }
 .season-strip .rng { font: var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--c); }
 .season-strip p { margin: 8px 0 0; font-size: .92rem; color: var(--muted); }
+
+/* Pages without photographs: the hero is a plain dark band, and service
+   cards lead with their icon. (Add a .ph photo layer back to a hero and it
+   takes the photo treatment again.) */
+.photo-hero { background: var(--green-900); }
+.photo-hero:not(:has(> .ph)) { min-height: 0; }
+.photo-hero:not(:has(> .ph))::after { content: none; }
+.duo { align-items: start; }
+.svc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 24px 0; }
+.svc-ico { width: 34px; height: 34px; color: var(--green-700); }
+.svc-top .badge { position: static; background: var(--green-100); }
+.svc-top .badge.signature { background: var(--green-900); }
+.svc-body { padding-top: 16px; }
+.band.cta-plain p { color: #c3cfc4; }
