@@ -22,6 +22,7 @@ A **Residential / Commercial** switch sits at the top of every public page, abov
 - **Photos:** the Services and Calendar pages use no photographs for now. To add one to a hero later, put `<div class="ph"><img src="..." alt="..."></div>` as the first thing inside its `.photo-hero` section; the styling for photos is already in place.
 - **Services advertised** are limited to: lawn mowing, comprehensive maintenance, hedge & shrub trimming, landscape bed maintenance, mulch installation, aeration & overseeding, leaf removal, seasonal cleanups, and commercial maintenance. The estimate form lists the same (`public/js/quote.js`, `public/get-started.html`).
 - `sitemap.xml` and `robots.txt` are in `public/`.
+- **Logo images at permanent URLs:** `/logo.png` (high resolution, transparent) and `/logo-horizontal.png` (320 × 132, transparent), for Google Ads, Google Business Profile and similar. More versions are in `brand/`.
 - **Hero drawings:** the home and commercial pages each show three hand-drawn scenes as overlapping polaroids (Franklin, Brentwood, Nashville). They are inline SVG in the page; clicking a photo at the back brings it forward (`public/js/polaroids.js`).
 
 ## The annual agreement (e-signature)

@@ -11,3 +11,19 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Logo files at permanent public URLs, for Google Ads, Google Business
+# Profile and other services that fetch them directly.
+[[headers]]
+  for = "/logo.png"
+  [headers.values]
+    Content-Type = "image/png"
+    Cache-Control = "public, max-age=86400"
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/logo-horizontal.png"
+  [headers.values]
+    Content-Type = "image/png"
+    Cache-Control = "public, max-age=86400"
+    Access-Control-Allow-Origin = "*"
