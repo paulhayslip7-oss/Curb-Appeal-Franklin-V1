@@ -555,6 +555,8 @@ main [id] { scroll-margin-top: 124px; }
 .site-footer li a { color: #dfe5dc; text-decoration: none; }
 .site-footer li a:hover { color: #fff; text-decoration: underline; }
 .foot-base { margin-top: 44px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: .8rem; color: #8a9a8c; }
+.foot-admin { float: right; color: inherit; opacity: .55; text-decoration: none; font-size: .72rem; }
+.foot-admin:hover, .foot-admin:focus-visible { opacity: 1; text-decoration: underline; }
 
 /* ======================================================================
    Photographs. Each sits on a mown-stripe backdrop, so a photo that has
