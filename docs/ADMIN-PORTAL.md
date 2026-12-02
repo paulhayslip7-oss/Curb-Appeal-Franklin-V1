@@ -27,8 +27,8 @@ It extends the existing site instead of replacing it: plain HTML/CSS/JavaScript 
 
 | Variable | Needed for | Notes |
 | --- | --- | --- |
-| `ADMIN_EMAIL` | Sign-in | The one owner account. Already used by the site. |
-| `ADMIN_PASSWORD` | Sign-in | Starting password. After you change or reset it in the portal, the stored hash takes over. |
+| `ADMIN_EMAIL` | Sign-in | The one owner account (`paul@curbappealfranklin.com`). Changing it starts a fresh one-time setup and signs out every admin session. |
+| `ADMIN_PASSWORD` | Sign-in | Temporary password for the first sign-in only. The portal then makes you choose your own (stored hashed) and the temporary one stops working. |
 | `SESSION_SECRET` | Sessions, signing tickets | Any long random string (40+ characters). |
 | `SITE_URL` | Links in emails and the scheduled job | `https://curbappealfranklin.com` |
 | `RESEND_API_KEY` | Email | From resend.com (see below). |
@@ -66,6 +66,15 @@ The app uses DocuSign's eSignature REST API v2.1 with JWT Grant authentication, 
 3. When the domain shows *Verified*, create an API key with sending access and set `RESEND_API_KEY` and `EMAIL_FROM` in Netlify; redeploy.
 
 Every email is queued with a unique key, so a repeated webhook can never send the same confirmation twice. Failed sends retry with back-off (up to 6 attempts), and the log is in *Settings → Email log*. Nothing is sent to a customer without you confirming it in the send preview, except the automatic thank-you after a DocuSign-verified signature and the signing verification code.
+
+## First sign-in (one-time setup)
+
+1. In Netlify set `ADMIN_EMAIL` to `paul@curbappealfranklin.com` and `ADMIN_PASSWORD` to a temporary password, then redeploy.
+2. Open `/admin/` (or the footer *Admin* link), sign in with that email and the temporary password.
+3. You must choose your own password (12+ characters) before the portal opens. The temporary password stops working.
+4. Next, turn on sign-in codes: scan or tap the setup link into an authenticator app and enter the 6-digit code (or skip and do it later in *Settings → Security*).
+
+A password set in the portal belongs to the email it was set for, so changing `ADMIN_EMAIL` later repeats this setup. Two-step codes stay on across that change.
 
 ## Voice notes (phone app)
 

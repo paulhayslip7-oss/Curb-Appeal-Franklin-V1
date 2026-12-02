@@ -48,13 +48,25 @@ export function createSecurity(store, env) {
     return out;
   };
 
+  const adminEmail = () => String(env.ADMIN_EMAIL || '').toLowerCase();
+  // A password set in the portal belongs to the admin email it was set for.
+  // Changing ADMIN_EMAIL therefore starts a fresh first-time setup: sign in
+  // with the temporary ADMIN_PASSWORD, then choose a new password.
+  const ownHash = (s) => (s.passwordHash && s.passwordEmail === adminEmail() ? s.passwordHash : null);
+
   return {
     state,
+    ownHash,
+    /** True while the owner is still on the temporary ADMIN_PASSWORD. */
+    async needsSetup() {
+      return !ownHash(await state(true));
+    },
     isAdminEmail: (email) => Boolean(env.ADMIN_EMAIL) && String(email).toLowerCase() === env.ADMIN_EMAIL.toLowerCase(),
 
     async checkPassword(password) {
       const s = await state(true);
-      if (s.passwordHash) return verifyPassword(password, s.passwordHash);
+      const h = ownHash(s);
+      if (h) return verifyPassword(password, h);
       return Boolean(env.ADMIN_PASSWORD) && safeEqual(password, env.ADMIN_PASSWORD);
     },
 
@@ -98,9 +110,11 @@ export function createSecurity(store, env) {
     },
     async setPassword(next) {
       if (typeof next !== 'string' || next.length < 12) throw new Error('Use at least 12 characters.');
+      if (env.ADMIN_PASSWORD && next === env.ADMIN_PASSWORD) throw new Error('Choose a password different from the temporary one.');
       const hash = await hashPassword(next);
       await save((s) => {
         s.passwordHash = hash;
+        s.passwordEmail = adminEmail();
         s.passwordChangedAt = new Date().toISOString();
         s.sessionVersion++;
       });
@@ -118,12 +132,14 @@ export function createSecurity(store, env) {
     },
     async useReset(token, next) {
       if (typeof next !== 'string' || next.length < 12) throw new Error('Use at least 12 characters.');
+      if (env.ADMIN_PASSWORD && next === env.ADMIN_PASSWORD) throw new Error('Choose a password different from the temporary one.');
       const hash = await hashPassword(next);
       const ok = await save((s) => {
         const r = (s.resets || []).find((x) => x.hash === sha256(token) && !x.used && x.exp > Date.now());
         if (!r) return false;
         r.used = true;
         s.passwordHash = hash;
+        s.passwordEmail = adminEmail();
         s.passwordChangedAt = new Date().toISOString();
         s.sessionVersion++;
         return true;

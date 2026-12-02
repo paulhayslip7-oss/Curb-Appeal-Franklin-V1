@@ -304,7 +304,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         docusign: { configured: docusign.config.configured, environment: docusign.config.environment, missing: docusign.config.missing },
         email: { configured: mailer.configured, from: mailer.from, provider: 'Resend' },
         ai: { configured: voice.configured, model: voice.model },
-        security: { twoFactor: Boolean(s.totp?.enabled), passwordSource: s.passwordHash ? 'set in portal' : 'ADMIN_PASSWORD environment variable', passwordChangedAt: s.passwordChangedAt, sessionHours: 12 },
+        security: { twoFactor: Boolean(s.totp?.enabled), passwordSource: security.ownHash(s) ? 'set in portal' : 'ADMIN_PASSWORD environment variable (temporary)', adminEmail: String(env.ADMIN_EMAIL || '').toLowerCase(), passwordChangedAt: s.passwordChangedAt, sessionHours: 12 },
         site: { url: env.SITE_URL || '', sessionSecret: Boolean(env.SESSION_SECRET) },
       });
     }],

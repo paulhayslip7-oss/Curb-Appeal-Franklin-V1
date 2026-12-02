@@ -104,7 +104,8 @@ export function createApp(store, env = {}, opts = {}) {
     const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
     const s = m ? readToken(m[1], await getSecret()) : null;
     // Admin sessions end when the password changes or on "sign out everywhere".
-    if (s?.role === 'admin' && s.sv !== (await security.sessionVersion())) return null;
+    // They also end if the owner email (ADMIN_EMAIL) changes.
+    if (s?.role === 'admin' && (s.sv !== (await security.sessionVersion()) || s.em !== String(env.ADMIN_EMAIL || '').toLowerCase())) return null;
     return s;
   }
   async function sessionCookie(req, data) {
@@ -115,7 +116,13 @@ export function createApp(store, env = {}, opts = {}) {
     return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=${admin ? 'Strict' : 'Lax'}; Max-Age=${data ? Math.round(days * 86400) : 0}${secure ? '; Secure' : ''}`;
   }
   const clientIp = (req) => req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
-  const adminLogin = async (req) => json({ user: { id: 'admin', email: env.ADMIN_EMAIL.toLowerCase(), name: 'Owner', role: 'admin' } }, 200, { 'set-cookie': await sessionCookie(req, { uid: 'admin', role: 'admin', sv: await security.sessionVersion() }) });
+  const adminLogin = async (req) => json({ user: { id: 'admin', email: env.ADMIN_EMAIL.toLowerCase(), name: 'Owner', role: 'admin' } }, 200, { 'set-cookie': await sessionCookie(req, { uid: 'admin', role: 'admin', em: env.ADMIN_EMAIL.toLowerCase(), sv: await security.sessionVersion() }) });
+  // After the password (and code, if on): either a session, or the one-time
+  // setup step when the owner is still on the temporary ADMIN_PASSWORD.
+  const finishAdminSignIn = async (req, ip) => {
+    if (await security.needsSetup()) return json({ needsSetup: true, email: env.ADMIN_EMAIL.toLowerCase(), ticket: createToken({ stage: 'setup', ip }, `${await getSecret()}:setup`, 15 / 1440) });
+    return adminLogin(req);
+  };
   const requireUser = async (req) => (await session(req)) || bad('Please sign in.', 401);
   const requireAdmin = async (req) => {
     const s = await session(req);
@@ -371,7 +378,7 @@ export function createApp(store, env = {}, opts = {}) {
         if (await security.totpEnabled()) {
           return json({ needs2fa: true, ticket: createToken({ stage: '2fa', ip }, `${await getSecret()}:2fa`, 5 / 1440) });
         }
-        return adminLogin(req);
+        return finishAdminSignIn(req, ip);
       }
       const user = isEmail(email) ? await store.get(`users/${userIdFor(email)}`) : null;
       if (!user || !(await verifyPassword(password, user.passwordHash))) bad('Wrong email or password.', 401);
@@ -390,6 +397,18 @@ export function createApp(store, env = {}, opts = {}) {
         await security.recordFailure(ip);
         bad('That code is not right.', 401);
       }
+      return finishAdminSignIn(req, ip);
+    }],
+    // One-time owner setup: replace the temporary password with your own.
+    ['POST', '/api/auth/setup', async (req) => {
+      rateLimit(req, 'auth', 10);
+      const b = await body(req);
+      const t = readToken(b.ticket, `${await getSecret()}:setup`);
+      if (!t || t.stage !== 'setup') bad('Setup timed out. Sign in with the temporary password again.', 401);
+      if (!(await security.needsSetup())) bad('Your password is already set. Please sign in.', 409);
+      const password = typeof b.password === 'string' ? b.password : '';
+      if (password !== b.confirm) bad('The two passwords do not match.');
+      try { await security.setPassword(password); } catch (err) { bad(err.message); }
       return adminLogin(req);
     }],
     // Owner password reset by emailed link. Always answers the same way so it

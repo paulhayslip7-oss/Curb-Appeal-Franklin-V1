@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/app.js';
+import { ownerAlreadySetUp } from './owner.js';
 import { fileStore } from '../src/store.js';
 import { PLAN_SCHEMA } from '../src/crm/voice.js';
 
@@ -14,8 +15,8 @@ test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 let lastRequest = null;
 let nextPlan = null;
 const fakeClaude = { beta: { messages: { create: async (req) => { lastRequest = req; return { model: 'claude-opus-5-5', stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 300 }, content: [{ type: 'text', text: JSON.stringify(nextPlan) }] }; } } } };
-const app = createApp(fileStore(dir), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1', SESSION_SECRET: 's' }, { voiceClient: fakeClaude });
-const noAi = createApp(fileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'curb-noai-'))), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1', SESSION_SECRET: 's' });
+const app = createApp(await ownerAlreadySetUp(fileStore(dir)), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1', SESSION_SECRET: 's' }, { voiceClient: fakeClaude });
+const noAi = createApp(await ownerAlreadySetUp(fileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'curb-noai-')))), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1', SESSION_SECRET: 's' });
 
 function client(a = app) {
   let cookie = '';

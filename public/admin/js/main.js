@@ -62,6 +62,7 @@ function showLogin(note = '') {
     try {
       const r = await api('POST', '/api/auth/login', { email: f.elements.email.value, password: f.elements.password.value });
       if (r.needs2fa) return showTwoFactor(r.ticket);
+      if (r.needsSetup) return showSetup(r);
       if (r.user?.role !== 'admin') { await api('POST', '/api/auth/logout'); throw new Error('This account is not the owner account.'); }
       start();
     } catch (err) {
@@ -77,7 +78,48 @@ function showTwoFactor(ticket) {
   f.elements.code.focus();
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await api('POST', '/api/auth/2fa', { ticket, code: f.elements.code.value }); start(); } catch (err) { $('.err', f).textContent = err.message; }
+    try { const r = await api('POST', '/api/auth/2fa', { ticket, code: f.elements.code.value }); if (r.needsSetup) return showSetup(r); start(); } catch (err) { $('.err', f).textContent = err.message; }
+  });
+}
+// One-time setup: the first sign-in uses the temporary password from Netlify
+// (ADMIN_PASSWORD); the owner must choose their own before getting in.
+function showSetup({ ticket, email }) {
+  const f = authScreen(`<h1>Set your password</h1><div class="stack"><p class="small muted" style="margin:0;text-align:center">One-time setup for <strong>${esc(email)}</strong>. Replace the temporary password with your own. You'll use it from now on.</p>
+    <input type="email" name="username" autocomplete="username" value="${esc(email)}" hidden>
+    <label class="f"><span>New password (12+ characters)</span><input class="in" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label class="f"><span>Confirm new password</span><input class="in" name="confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+    <button class="btn primary" type="submit">Save password &amp; continue</button></div>`);
+  f.elements.password.focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button[type=submit]', f);
+    $('.err', f).textContent = '';
+    if (f.elements.password.value !== f.elements.confirm.value) { $('.err', f).textContent = 'The two passwords do not match.'; return; }
+    btn.disabled = true;
+    try {
+      await api('POST', '/api/auth/setup', { ticket, password: f.elements.password.value, confirm: f.elements.confirm.value });
+      showTwoFactorOffer(email);
+    } catch (err) { $('.err', f).textContent = err.message; btn.disabled = false; }
+  });
+}
+async function showTwoFactorOffer(email) {
+  let r;
+  try { r = await api('POST', '/api/crm/security/2fa/begin'); } catch { return start(); }
+  const key = r.secret.replace(/(.{4})/g, '$1 ').trim();
+  const f = authScreen(`<h1>Turn on sign-in codes</h1><div class="stack small">
+    <p class="muted" style="margin:0">Password saved. Now add a 6-digit code from your phone to every sign-in, so a stolen password alone can't get in.</p>
+    <ol style="margin:0;padding-left:18px"><li>Open an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy).</li><li>${/iPhone|iPad|Android/.test(navigator.userAgent) ? `<a href="${esc(r.uri)}">Tap here to add it</a>, or add` : 'Add'} an account with this setup key:<br><code style="user-select:all;font-size:15px;word-break:break-all">${esc(key)}</code><br><span class="faint">Account: Curb Appeal Admin (${esc(email)}), time-based</span></li><li>Enter the code it shows.</li></ol>
+    <label class="f"><span>6-digit code</span><input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <button class="btn primary" type="submit">Turn on</button>
+    <div style="text-align:center"><a href="#" data-skip class="small">Skip for now (you can turn it on in Settings → Security)</a></div></div>`);
+  f.elements.code.focus();
+  f.addEventListener('click', (e) => { if (e.target.closest('[data-skip]')) { e.preventDefault(); start(); } });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('POST', '/api/crm/security/2fa/enable', { code: f.elements.code.value });
+      showLogin('Sign-in codes are on. Sign in with your new password and a code.');
+    } catch (err) { $('.err', f).textContent = err.message; }
   });
 }
 function showForgot() {

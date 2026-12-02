@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/app.js';
+import { ownerAlreadySetUp } from './owner.js';
 import { fileStore } from '../src/store.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'curb-proposal-'));
-const app = createApp(fileStore(dir), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1' });
+const app = createApp(await ownerAlreadySetUp(fileStore(dir)), { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'owner-password-1' });
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 function client(ip) {

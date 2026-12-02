@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/app.js';
+import { ownerAlreadySetUp } from './owner.js';
 import { fileStore } from '../src/store.js';
 import { totpAt } from '../src/crm/security.js';
 import { computeProgram, weeklyVisits, paymentSchedule, toCents, lineAmount } from '../public/js/proposal-calc.js';
@@ -75,7 +76,7 @@ const env = {
   DOCUSIGN_ENV: 'demo', DOCUSIGN_INTEGRATION_KEY: 'ik', DOCUSIGN_USER_ID: 'user-1', DOCUSIGN_ACCOUNT_ID: 'acct-1',
   DOCUSIGN_PRIVATE_KEY: privateKey.export({ type: 'pkcs1', format: 'pem' }).replace(/\n/g, '\\n'), DOCUSIGN_CONNECT_HMAC_KEY: HMAC,
 };
-const app = createApp(fileStore(dir), env);
+const app = createApp(await ownerAlreadySetUp(fileStore(dir)), env);
 
 let ipCounter = 10;
 function client(ip = `198.51.100.${ipCounter++}`, ua = 'Mozilla/5.0 (iPhone) test') {
