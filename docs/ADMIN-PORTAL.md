@@ -29,7 +29,7 @@ It extends the existing site instead of replacing it: plain HTML/CSS/JavaScript 
 | --- | --- | --- |
 | `ADMIN_EMAIL` | Sign-in | The one owner account (`paul@curbappealfranklin.com`). Changing it starts a fresh one-time setup and signs out every admin session. |
 | `ADMIN_PASSWORD` | Sign-in | Temporary password for the first sign-in only. The portal then makes you choose your own (stored hashed) and the temporary one stops working. |
-| `SESSION_SECRET` | Sessions, signing tickets | Any long random string (40+ characters). |
+| `SESSION_SECRET` | Sessions, signing tickets | Optional; best left unset. Without it the site generates a random key and keeps it in private Blobs storage. If you set it, mark it secret in Netlify (a paid feature for all-scope secrets). |
 | `SITE_URL` | Links in emails and the scheduled job | `https://curbappealfranklin.com` |
 | `RESEND_API_KEY` | Email | From resend.com (see below). |
 | `EMAIL_FROM` | Email | `Curb Appeal <paul@curbappealfranklin.com>` |
@@ -112,7 +112,7 @@ Finalized quotes have **Export PDF** in the Quotes & Proposals list and builder;
 
 ## Required from you
 
-1. Netlify variables: confirm `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SESSION_SECRET` are set, and add `SITE_URL`.
+1. Netlify variables: `ADMIN_EMAIL`, a temporary `ADMIN_PASSWORD`, and `SITE_URL`.
 2. DocuSign developer (demo) account details for sandbox testing, then production go-live and plan confirmation (steps above).
 3. Resend account, the DNS records for SPF and DKIM, `RESEND_API_KEY` and `EMAIL_FROM`.
 4. Luken Wealth details: contact name and email, the exact service address, dates and prices.

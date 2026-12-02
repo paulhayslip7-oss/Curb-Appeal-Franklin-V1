@@ -122,7 +122,7 @@ function integrations(box) {
       <div>${i.ai?.configured ? `Voice notes are organized by <strong>${esc(i.ai.model)}</strong> and logged to the CRM after you review them.` : 'Add ANTHROPIC_API_KEY in Netlify (from console.anthropic.com → API keys) and redeploy. Until then, voice notes are saved as plain notes.'}</div>
       <div class="muted">Each note sends the transcript plus a compact list of your customers (names, contacts, stages) to Anthropic's API to be organized. Usage is billed to your Anthropic account; a typical note costs a few cents.</div>
     </div></div>
-    <div class="panel c6"><div class="hd"><h2>Site</h2></div><div class="bd small">${i.site?.sessionSecret ? '✓ SESSION_SECRET is set.' : '<span style="color:var(--amber)">SESSION_SECRET is not set: a generated secret is stored instead. Set one in Netlify for best security.</span>'} ${i.site?.url ? `SITE_URL: <code>${esc(i.site.url)}</code>` : 'SITE_URL not set: links use the address you are browsing from.'}</div></div>
+    <div class="panel c6"><div class="hd"><h2>Site</h2></div><div class="bd small">${i.site?.sessionSecret ? '✓ SESSION_SECRET is set in Netlify.' : '✓ Sessions are signed with a random key generated and kept in private site storage (no SESSION_SECRET needed).'} ${i.site?.url ? `SITE_URL: <code>${esc(i.site.url)}</code>` : 'SITE_URL not set: links use the address you are browsing from.'}</div></div>
   </div>`;
   box.addEventListener('click', async (e) => {
     if (e.target.closest('[data-dstest]')) {
