@@ -43,10 +43,12 @@
     Referrer-Policy = "no-referrer"
 
 # /admin -> the portal; /proposal/<token> -> the customer proposal page.
+# (Netlify treats /admin and /admin/ as the same path, so this is a rewrite,
+# not a redirect, which would loop.)
 [[redirects]]
   from = "/admin"
-  to = "/admin/"
-  status = 301
+  to = "/admin/index.html"
+  status = 200
   force = true
 
 [[redirects]]
