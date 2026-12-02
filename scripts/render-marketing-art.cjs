@@ -1,5 +1,7 @@
 // Renders the website hero illustrations to JPEGs for src/crm/marketing-art.js.
 // Run against a local server (npm start on port 3313): node scripts/render-marketing-art.cjs
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage({ deviceScaleFactor: 1 });
 for (const [page, prefix] of [['/', 'res'], ['/commercial.html', 'com']]) {
   await p.goto('http://localhost:3313' + page);
   const svgs = await p.$$eval('.polaroid', (fs) => fs.map((f) => ({ cap: f.querySelector('figcaption')?.textContent.trim(), svg: f.querySelector('.snap svg')?.outerHTML })));
