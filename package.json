@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Curb Appeal Franklin — instant budgetary estimates from aerial imagery, plus client dashboards.",
+  "description": "Curb Appeal Franklin \u2014 instant budgetary estimates from aerial imagery, plus client dashboards.",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "site": "node scripts/build-site.mjs"
   },
   "engines": {
     "node": ">=20"

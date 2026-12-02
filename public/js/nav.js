@@ -36,4 +36,5 @@ if (mnav) {
   mnav.addEventListener('toggle', () => summary.setAttribute('aria-label', mnav.open ? 'Close menu' : 'Open menu'));
 }
 
-initHeader().catch(() => {});
+// Only pages that still show an account link need to ask who is signed in.
+if ($$('#account-link, [data-account]').length) initHeader().catch(() => {});

@@ -746,3 +746,13 @@ main [id] { scroll-margin-top: 124px; }
 .polaroid:not([data-slot="0"]):hover { transform: rotate(var(--r)) translateY(-6px); }
 .polaroid:focus-visible { outline: 2px solid var(--clay-light); outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .polaroid { transition: none; } }
+
+/* Generated service and location pages (scripts/build-site.mjs) */
+.prose-col { max-width: 70ch; }
+.prose-col h2 { margin-top: 1.6em; }
+.prose-col h2:first-child, .prose-col .eyebrow + h2 { margin-top: 0; }
+.svc-card h3 a { color: inherit; text-decoration: none; }
+.svc-card h3 a:hover { text-decoration: underline; }
+.gbp-link { margin-top: 18px; }
+.service h3 a { color: inherit; text-decoration: none; }
+.service h3 a:hover { text-decoration: underline; }
