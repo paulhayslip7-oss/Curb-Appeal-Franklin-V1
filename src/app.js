@@ -7,6 +7,9 @@ import { lookupAddress, suggestAddresses } from './geo.js';
 import { createToken, hashPassword, newId, readToken, safeEqual, userIdFor, verifyPassword } from './auth.js';
 import { ADDONS, DEFAULT_PRICING, computeQuote, mergePricing, planTasks } from '../public/js/pricing.js';
 import { DEFAULT_TERMS, agreementText } from '../public/js/agreement.js';
+import { createSecurity, ADMIN_SESSION_HOURS } from './crm/security.js';
+import { createCrm } from './crm/routes.js';
+import { createMailer, templates } from './crm/email.js';
 
 export const STATUSES = ['estimate', 'lead', 'contacted', 'walkthrough', 'client', 'lost'];
 const COOKIE = 'ca_session';
@@ -96,15 +99,23 @@ export function createApp(store, env = {}) {
     return structuredClone(pricingCache.value);
   };
 
+  const security = createSecurity(store, env);
   async function session(req) {
     const m = (req.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
-    return m ? readToken(m[1], await getSecret()) : null;
+    const s = m ? readToken(m[1], await getSecret()) : null;
+    // Admin sessions end when the password changes or on "sign out everywhere".
+    if (s?.role === 'admin' && s.sv !== (await security.sessionVersion())) return null;
+    return s;
   }
   async function sessionCookie(req, data) {
     const secure = new URL(req.url).protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https';
-    const value = data ? createToken(data, await getSecret()) : '';
-    return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${data ? 30 * 86400 : 0}${secure ? '; Secure' : ''}`;
+    const admin = data?.role === 'admin';
+    const days = admin ? ADMIN_SESSION_HOURS / 24 : 30;
+    const value = data ? createToken(data, await getSecret(), days) : '';
+    return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=${admin ? 'Strict' : 'Lax'}; Max-Age=${data ? Math.round(days * 86400) : 0}${secure ? '; Secure' : ''}`;
   }
+  const clientIp = (req) => req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
+  const adminLogin = async (req) => json({ user: { id: 'admin', email: env.ADMIN_EMAIL.toLowerCase(), name: 'Owner', role: 'admin' } }, 200, { 'set-cookie': await sessionCookie(req, { uid: 'admin', role: 'admin', sv: await security.sessionVersion() }) });
   const requireUser = async (req) => (await session(req)) || bad('Please sign in.', 401);
   const requireAdmin = async (req) => {
     const s = await session(req);
@@ -348,9 +359,19 @@ export function createApp(store, env = {}) {
       const b = await body(req);
       const email = str(b.email, 120).toLowerCase();
       const password = typeof b.password === 'string' ? b.password : '';
-      if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD && email === env.ADMIN_EMAIL.toLowerCase()) {
-        if (!safeEqual(password, env.ADMIN_PASSWORD)) bad('Wrong email or password.', 401);
-        return json({ user: { id: 'admin', email, name: 'Owner', role: 'admin' } }, 200, { 'set-cookie': await sessionCookie(req, { uid: 'admin', role: 'admin' }) });
+      if (security.isAdminEmail(email)) {
+        const ip = clientIp(req);
+        const locked = await security.lockedFor(ip);
+        if (locked) bad(`Too many failed sign-ins. Try again in ${locked} minute${locked === 1 ? '' : 's'}.`, 429);
+        if (!(await security.checkPassword(password))) {
+          await security.recordFailure(ip);
+          bad('Wrong email or password.', 401);
+        }
+        await security.recordSuccess(ip);
+        if (await security.totpEnabled()) {
+          return json({ needs2fa: true, ticket: createToken({ stage: '2fa', ip }, `${await getSecret()}:2fa`, 5 / 1440) });
+        }
+        return adminLogin(req);
       }
       const user = isEmail(email) ? await store.get(`users/${userIdFor(email)}`) : null;
       if (!user || !(await verifyPassword(password, user.passwordHash))) bad('Wrong email or password.', 401);
@@ -358,6 +379,40 @@ export function createApp(store, env = {}) {
       return json({ user: { id: user.id, email: user.email, name: user.name, role: 'customer' } }, 200, { 'set-cookie': await sessionCookie(req, { uid: user.id, role: 'customer' }) });
     }],
 
+    ['POST', '/api/auth/2fa', async (req) => {
+      rateLimit(req, 'auth2fa', 10);
+      const b = await body(req);
+      const t = readToken(b.ticket, `${await getSecret()}:2fa`);
+      if (!t || t.stage !== '2fa') bad('Your sign-in timed out. Enter your password again.', 401);
+      const ip = clientIp(req);
+      if (await security.lockedFor(ip)) bad('Too many failed attempts. Try again later.', 429);
+      if (!(await security.totpCheck(b.code))) {
+        await security.recordFailure(ip);
+        bad('That code is not right.', 401);
+      }
+      return adminLogin(req);
+    }],
+    // Owner password reset by emailed link. Always answers the same way so it
+    // can't be used to discover the admin address.
+    ['POST', '/api/auth/reset-request', async (req) => {
+      rateLimit(req, 'reset', 3);
+      const b = await body(req);
+      const email = str(b.email, 120).toLowerCase();
+      const mailer = createMailer(env);
+      if (security.isAdminEmail(email) && mailer.configured) {
+        const token = await security.createReset();
+        const origin = env.SITE_URL || new URL(req.url).origin;
+        const t = templates.passwordReset({ business: { name: 'Curb Appeal', email: env.ADMIN_EMAIL, website: origin, serviceAreas: 'Franklin, Brentwood and Nashville, Tennessee' }, link: `${origin}/admin/#/reset/${token}` });
+        try { await mailer.send({ to: env.ADMIN_EMAIL, subject: t.subject, html: t.html, text: t.text }); } catch (err) { console.error('reset email failed', err); }
+      }
+      return json({ ok: true, emailConfigured: mailer.configured });
+    }],
+    ['POST', '/api/auth/reset', async (req) => {
+      rateLimit(req, 'reset', 5);
+      const b = await body(req);
+      try { await security.useReset(String(b.token || ''), String(b.password || '')); } catch (err) { bad(err.message); }
+      return json({ ok: true });
+    }],
     ['POST', '/api/auth/logout', async (req) => json({ ok: true }, 200, { 'set-cookie': await sessionCookie(req, null) })],
 
     ['GET', '/api/me', async (req) => {
@@ -587,7 +642,9 @@ export function createApp(store, env = {}) {
     return { method, re, names, fn };
   });
 
-  return async function handle(req) {
+  const crm = createCrm({ store, env, requireAdmin, getSecret, security });
+
+  async function handle(req) {
     const url = new URL(req.url);
     try {
       // Cookie-authenticated writes must come from our own pages.
@@ -596,6 +653,8 @@ export function createApp(store, env = {}) {
         const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || url.host;
         if (origin && new URL(origin).host !== host) bad('Cross-site request blocked.', 403);
       }
+      const fromCrm = await crm.handle(req, url);
+      if (fromCrm) return fromCrm;
       for (const r of routes) {
         if (r.method !== req.method) continue;
         const m = url.pathname.match(r.re);
@@ -609,5 +668,7 @@ export function createApp(store, env = {}) {
       console.error(err);
       return json({ error: 'Something went wrong on our end. Please try again.' }, 500);
     }
-  };
+  }
+  handle.crm = crm;
+  return handle;
 }

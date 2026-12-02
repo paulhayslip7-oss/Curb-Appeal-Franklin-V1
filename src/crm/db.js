@@ -1,0 +1,64 @@
+// The CRM database: one JSON document holding every CRM table, written with
+// compare-and-swap so each change is all-or-nothing (a transaction) and two
+// writers can never overwrite each other. For one owner and hundreds of
+// accounts this is fast and simple; the tables mirror a relational schema
+// (ids and foreign keys) so moving to PostgreSQL later is a straight copy.
+//
+// Every write also keeps a rolling daily backup (crm/backups/YYYY-MM-DD).
+
+import { initialData } from './seed.js';
+
+const KEY = 'crm/db';
+const SCHEMA = 1;
+
+// Ordered migrations. Each takes the data at version n-1 and returns version n.
+const MIGRATIONS = [
+  // 1: initial schema and seed data
+  () => initialData(),
+];
+
+function migrate(data) {
+  let d = data;
+  for (let v = d?.schema || 0; v < SCHEMA; v++) d = MIGRATIONS[v](d);
+  return d;
+}
+
+export class Conflict extends Error {}
+
+export function createDb(store) {
+  const read = async () => {
+    const { value, etag } = await store.getRev(KEY);
+    if (!value || value.schema !== SCHEMA) return transact((d) => d, { quiet: true }).then(() => read());
+    return { data: value, etag };
+  };
+
+  /**
+   * Run fn(data) and save the result atomically. fn may be called again if
+   * someone else wrote in between, so it must only change `data`.
+   */
+  async function transact(fn, { quiet = false } = {}) {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const { value, etag } = await store.getRev(KEY);
+      const data = migrate(value ? structuredClone(value) : null);
+      const result = await fn(data);
+      data.rev = (data.rev || 0) + 1;
+      data.savedAt = new Date().toISOString();
+      if (data.audit?.length > 4000) data.audit = data.audit.slice(-4000);
+      if (data.webhookEvents?.length > 2000) data.webhookEvents = data.webhookEvents.slice(-2000);
+      const ok = await store.setIf(KEY, data, etag);
+      if (ok.ok) {
+        if (!quiet) backup(data).catch((e) => console.error('backup failed', e));
+        return result;
+      }
+      await new Promise((r) => setTimeout(r, 15 + Math.random() * 80 * (attempt + 1)));
+    }
+    throw new Conflict('The database is busy. Please try again.');
+  }
+
+  const backup = async (data) => {
+    const day = new Date().toISOString().slice(0, 10);
+    await store.set(`crm/backups/${day}`, data);
+  };
+
+  return { read: async () => (await read()).data, transact, KEY };
+}

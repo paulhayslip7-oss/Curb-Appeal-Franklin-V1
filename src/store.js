@@ -2,7 +2,12 @@
 //   - files on disk   (local development, or any host with a persistent disk)
 //   - Netlify Blobs   (when deployed on Netlify)
 // Keys look like "properties/abc123". Values are JSON, or raw bytes for photos.
+//
+// getRev / setIf give compare-and-swap writes: setIf only writes when the
+// stored value still has the etag that was read (null = must not exist yet),
+// so two writers can never silently overwrite each other.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -11,7 +16,10 @@ const safeKey = (key) => {
   return key;
 };
 
+const sha = (t) => crypto.createHash('sha1').update(t).digest('hex');
+
 export function fileStore(dir) {
+  const locks = new Map();
   const file = (key, ext) => path.join(dir, `${safeKey(key)}${ext}`);
   const write = async (p, data) => {
     await fs.mkdir(path.dirname(p), { recursive: true });
@@ -34,6 +42,25 @@ export function fileStore(dir) {
       const base = path.join(dir, safeKey(prefix));
       const names = await fs.readdir(base).catch(() => []);
       return names.filter((n) => n.endsWith('.json')).map((n) => `${prefix}${prefix.endsWith('/') ? '' : '/'}${n.slice(0, -5)}`);
+    },
+    async getRev(key) {
+      const text = await read(file(key, '.json'), 'utf8');
+      return text === null ? { value: null, etag: null } : { value: JSON.parse(text), etag: sha(text) };
+    },
+    setIf(key, value, etag) {
+      // One writer per key at a time inside this process; the etag check
+      // covers everything else.
+      const run = async () => {
+        const text = await read(file(key, '.json'), 'utf8');
+        if ((text === null ? null : sha(text)) !== etag) return { ok: false };
+        const out = JSON.stringify(value);
+        await write(file(key, '.json'), out);
+        return { ok: true, etag: sha(out) };
+      };
+      const prev = locks.get(key) || Promise.resolve();
+      const next = prev.then(run, run);
+      locks.set(key, next.catch(() => {}));
+      return next;
     },
     async getBlob(key) {
       const [data, meta] = await Promise.all([read(file(key, '.bin')), this.get(key)]);
@@ -65,6 +92,14 @@ export async function netlifyStore() {
   const store = getStore({ name: 'curb-appeal', consistency: 'strong' });
   return {
     get: (key) => retry(() => store.get(safeKey(key), { type: 'json' })),
+    async getRev(key) {
+      const res = await retry(() => store.getWithMetadata(safeKey(key), { type: 'json' }));
+      return res ? { value: res.data, etag: res.etag } : { value: null, etag: null };
+    },
+    async setIf(key, value, etag) {
+      const res = await retry(() => store.setJSON(safeKey(key), value, etag ? { onlyIfMatch: etag } : { onlyIfNew: true }));
+      return res.modified ? { ok: true, etag: res.etag } : { ok: false };
+    },
     set: (key, value) => retry(() => store.setJSON(safeKey(key), value)),
     delete: (key) => retry(() => store.delete(safeKey(key))),
     async list(prefix) {
