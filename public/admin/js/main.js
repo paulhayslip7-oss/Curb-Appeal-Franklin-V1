@@ -3,6 +3,7 @@
 import { $, $$, api, esc, icon, toast, popMenu } from './ui.js';
 import { S, load, loadIntegrations, search, OUTSTANDING } from './state.js';
 import { editRecord, newProspect, newQuote } from './forms.js';
+import { openVoice, mountVoiceButton } from './voice.js';
 
 const NAV = [
   ['overview', 'Overview', 'overview'],
@@ -139,6 +140,7 @@ function shell() {
     if (e.target.closest('[data-signout]')) { e.preventDefault(); await api('POST', '/api/auth/logout'); location.hash = ''; showLogin('Signed out.'); }
     const q = e.target.closest('[data-quick]');
     if (q) popMenu(q, [
+      { label: 'Voice note', icon: 'chat', run: () => openVoice({ accountId: location.hash.match(/^#\/accounts\/([^/?]+)/)?.[1] }) },
       { label: 'Prospect', icon: 'prospects', run: newProspect },
       { label: 'Contact', icon: 'contacts', run: () => editRecord('contacts') },
       { label: 'Company', icon: 'companies', run: () => editRecord('accounts') },
@@ -148,6 +150,7 @@ function shell() {
       { label: 'Task', icon: 'tasks', run: () => editRecord('tasks') },
     ]);
   });
+  mountVoiceButton();
   // global search
   const input = $('#gsearch');
   const box = $('#gresults');
@@ -216,6 +219,7 @@ async function start() {
   window.addEventListener('ca:data', () => { paintNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'overview'); route(); });
   if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/overview';
   else route();
+  if (/[?&]voice=1/.test(location.hash)) openVoice({});
 }
 window.addEventListener('ca:signed-out', () => { if ($('.shell')) { toast('Your session ended. Please sign in again.', true); showLogin(); } });
 

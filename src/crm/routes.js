@@ -11,6 +11,8 @@ import { createDocusign, verifyConnectSignature, DocusignError } from './docusig
 import { createMailer, templates } from './email.js';
 import { parseCsv, toCsv } from './csv.js';
 import { createToken, readToken } from '../auth.js';
+import { createVoiceAI } from './voice.js';
+import { renderInvoicePdf } from './pdf.js';
 
 class HttpError extends Error {
   constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; }
@@ -23,10 +25,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 const fmtDay = (iso) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
 const BOT_UA = /bot|crawl|spider|preview|scanner|proofpoint|mimecast|barracuda|safelinks|urldefense|outlook-com|googleimageproxy|ggpht|headless|python-requests|curl|wget|httpclient|okhttp|java\//i;
 
-export function createCrm({ store, env, requireAdmin, getSecret, security, fetchImpl = globalThis.fetch }) {
+export function createCrm({ store, env, requireAdmin, getSecret, security, fetchImpl = globalThis.fetch, voiceClient }) {
   const db = createDb(store);
   const mailer = createMailer(env, fetchImpl);
   const docusign = createDocusign(env, fetchImpl);
+  const voice = createVoiceAI(env, { client: voiceClient });
 
   const audit = (d, action, entity, id, detail = '') => d.audit.push({ at: nowIso(), by: 'owner', action, entity, id, detail: String(detail).slice(0, 300) });
   const find = (d, coll, id) => d[coll].find((x) => x.id === id);
@@ -291,7 +294,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
   const admin = [
     ['GET', '/api/crm/data', async () => {
       const d = await db.read();
-      const out = { ...d, emails: d.emails.map(({ html, text, ...e }) => e), audit: d.audit.slice(-400), webhookEvents: d.webhookEvents.slice(-50) };
+      const out = { ...d, invoices: d.invoices || [], emails: d.emails.map(({ html, text, ...e }) => e), audit: d.audit.slice(-400), webhookEvents: d.webhookEvents.slice(-50) };
       out.agreements = d.agreements.map((a) => ({ ...a, computedStatus: agreementStatus(a) }));
       return json({ data: out });
     }],
@@ -300,6 +303,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       return json({
         docusign: { configured: docusign.config.configured, environment: docusign.config.environment, missing: docusign.config.missing },
         email: { configured: mailer.configured, from: mailer.from, provider: 'Resend' },
+        ai: { configured: voice.configured, model: voice.model },
         security: { twoFactor: Boolean(s.totp?.enabled), passwordSource: s.passwordHash ? 'set in portal' : 'ADMIN_PASSWORD environment variable', passwordChangedAt: s.passwordChangedAt, sessionHours: 12 },
         site: { url: env.SITE_URL || '', sessionSecret: Boolean(env.SESSION_SECRET) },
       });
@@ -739,6 +743,158 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       const f = await store.getBlob(`crm-files/photos/${pid}/${id}`);
       if (!f) bad('Not found.', 404);
       return new Response(f.data, { headers: { 'content-type': f.type, 'cache-control': 'private, max-age=86400', 'x-robots-tag': 'noindex' } });
+    }],
+
+    // ----- voice notes -----
+    ['POST', '/api/crm/voice/plan', async (req) => {
+      const b = await body(req);
+      const transcript = String(b.transcript || '').trim().slice(0, 20000);
+      if (transcript.length < 3) bad('Say or type a note first.');
+      const d = await db.read();
+      const now = new Date();
+      const todayCt = now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+      const context = {
+        today: todayCt,
+        weekday: now.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/Chicago' }),
+        stages: d.stages.map((x) => ({ id: x.id, name: x.name })),
+        hintAccountId: d.accounts.some((a) => a.id === b.accountId) ? b.accountId : null,
+        accounts: d.accounts.filter((a) => a.lifecycle !== 'archived').slice(-600).map((a) => ({
+          id: a.id, name: a.name, kind: a.kind, lifecycle: a.lifecycle, market: a.market || '',
+          contacts: d.contacts.filter((c) => c.accountId === a.id).map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim(), title: c.title, email: c.email, phone: c.phone })),
+          openDealStage: (d.deals.find((x) => x.accountId === a.id && d.stages.find((st) => st.id === x.stageId)?.kind === 'open') || {}).stageId || null,
+          address: (d.properties.find((x) => x.accountId === a.id) || {}).address || '',
+        })),
+      };
+      const out = await voice.plan({ transcript, context });
+      const plan = out.plan;
+      // Drop anything that does not point at a real record.
+      if (plan.account?.match === 'existing' && !find(d, 'accounts', plan.account.accountId)) { plan.questions = [...(plan.questions || []), 'Which customer is this about? (the suggested match was not found)']; plan.account.match = 'none'; plan.account.accountId = ''; }
+      if (plan.contact?.match === 'existing' && !find(d, 'contacts', plan.contact.contactId)) { plan.contact.match = 'none'; plan.contact.contactId = ''; }
+      if (plan.stageId && !d.stages.some((x) => x.id === plan.stageId)) plan.stageId = '';
+      return json({ plan, model: out.model });
+    }],
+    ['POST', '/api/crm/voice/apply', async (req) => {
+      const b = await body(req);
+      const transcript = String(b.transcript || '').trim().slice(0, 20000);
+      const p = b.plan || {};
+      const iso = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+      const s2 = (v, n = 200) => String(v || '').trim().slice(0, n);
+      if (!transcript && !p.organizedNote) bad('There is nothing to save.');
+      const result = await db.transact((d) => {
+        const created = [];
+        let acc = null;
+        if (p.account?.match === 'existing') acc = must(d, 'accounts', p.account.accountId, 'Customer');
+        else if (p.account?.match === 'new' && s2(p.account.newName)) {
+          acc = newRecord('accounts', cleanFields('accounts', { name: s2(p.account.newName, 120), kind: p.account.newKind === 'residential' ? 'residential' : 'commercial', lifecycle: 'prospect', market: s2(p.account.market, 40), source: 'Voice note', servicesOfInterest: p.servicesOfInterest || [] }, { partial: false }));
+          d.accounts.push(acc);
+          created.push(`company ${acc.name}`);
+          const deal = newRecord('deals', { name: `${acc.name} — ${acc.kind === 'commercial' ? 'Commercial' : 'Residential'} Property Maintenance`, accountId: acc.id, propertyIds: [], contactId: null, services: (p.servicesOfInterest || []).map((x) => s2(x, 80)).slice(0, 20), monthlyCents: Number.isInteger(p.estimatedMonthlyCents) ? p.estimatedMonthlyCents : null, totalCents: null, probability: 10, expectedClose: '', source: 'Voice note', notes: '', tags: [], nextFollowUp: iso(p.nextFollowUp) || null, lostReason: '' });
+          Object.assign(deal, { stageId: d.stages.some((x) => x.id === p.stageId) ? p.stageId : 'engaged', stageEnteredAt: nowIso(), stageHistory: [{ stageId: d.stages.some((x) => x.id === p.stageId) ? p.stageId : 'engaged', at: nowIso(), by: 'voice note' }] });
+          d.deals.push(deal);
+          created.push('deal');
+        }
+        let contactId = null;
+        if (p.contact?.match === 'existing' && find(d, 'contacts', p.contact.contactId)) contactId = p.contact.contactId;
+        else if (p.contact?.match === 'new' && (s2(p.contact.firstName) || s2(p.contact.lastName))) {
+          const email = isEmail(s2(p.contact.email, 120)) ? s2(p.contact.email, 120).toLowerCase() : '';
+          const c = newRecord('contacts', cleanFields('contacts', { firstName: s2(p.contact.firstName, 60), lastName: s2(p.contact.lastName, 60), title: s2(p.contact.title, 80), email, phone: s2(p.contact.phone, 40), accountId: acc?.id || null, decisionMaker: false }, { partial: false }));
+          d.contacts.push(c);
+          contactId = c.id;
+          created.push(`contact ${`${c.firstName} ${c.lastName}`.trim()}`);
+        }
+        if (acc && s2(p.property?.address)) {
+          const exists = d.properties.find((x) => x.accountId === acc.id && x.address.toLowerCase() === s2(p.property.address).toLowerCase());
+          if (!exists) {
+            d.properties.push(newRecord('properties', cleanFields('properties', { accountId: acc.id, address: s2(p.property.address, 160), city: s2(p.property.city, 60), state: 'TN', market: acc.market, classification: acc.kind, notes: s2(p.property.notes, 2000) }, { partial: false })));
+            created.push('property');
+          } else if (s2(p.property.notes)) exists.notes = [exists.notes, s2(p.property.notes, 2000)].filter(Boolean).join('\n');
+        }
+        const deal = acc && d.deals.filter((x) => x.accountId === acc.id).sort((x, y) => (y.updatedAt || '').localeCompare(x.updatedAt || '')).find((x) => ['open', 'nurture'].includes(d.stages.find((st) => st.id === x.stageId)?.kind));
+        const typ = ['call', 'email', 'text', 'in_person', 'meeting', 'note', 'other'].includes(p.activityType) ? p.activityType : 'note';
+        const note = s2(p.organizedNote, 6000);
+        const text = [note || transcript, transcript && note && note !== transcript ? `\n\nVoice transcript: ${transcript.slice(0, 6000)}` : ''].join('');
+        const act = { id: newId('act'), type: typ, at: nowIso(), by: 'owner', source: 'voice', summary: s2(p.summary, 300), text, accountId: acc?.id || null, dealId: deal?.id || null, contactId };
+        d.activities.push(act);
+        if (acc) acc.lastContactedAt = today();
+        const taskIds = [];
+        for (const t of (Array.isArray(p.tasks) ? p.tasks : []).slice(0, 10)) {
+          if (!s2(t.title)) continue;
+          const task = { id: newId('tsk'), title: s2(t.title, 160), due: iso(t.due) || today(), dueTime: '', priority: ['low', 'normal', 'high'].includes(t.priority) ? t.priority : 'normal', kind: 'follow_up', notes: 'From a voice note', repeat: null, status: 'open', completedAt: null, accountId: acc?.id || null, dealId: deal?.id || null, contactId, createdAt: nowIso(), updatedAt: nowIso() };
+          d.tasks.push(task);
+          taskIds.push(task.id);
+        }
+        if (deal) {
+          if (iso(p.nextFollowUp)) deal.nextFollowUp = iso(p.nextFollowUp);
+          if (Number.isInteger(p.estimatedMonthlyCents) && p.estimatedMonthlyCents > 0 && !deal.monthlyCents) deal.monthlyCents = p.estimatedMonthlyCents;
+          const svcs = (p.servicesOfInterest || []).map((x) => s2(x, 80)).filter(Boolean);
+          if (svcs.length) deal.services = [...new Set([...(deal.services || []), ...svcs])].slice(0, 30);
+          if (p.stageId && d.stages.some((x) => x.id === p.stageId) && p.stageId !== deal.stageId) setStage(d, deal, p.stageId, 'voice note', { force: Boolean(b.allowStageBack) });
+          deal.lastActivityAt = nowIso();
+          deal.updatedAt = nowIso();
+        } else if (acc && iso(p.nextFollowUp)) acc.nextFollowUp = iso(p.nextFollowUp);
+        audit(d, 'voice-note', 'activity', act.id, `${acc?.name || 'no customer'}; ${created.join(', ') || 'no new records'}; ${taskIds.length} tasks`);
+        return { activityId: act.id, accountId: acc?.id || null, created, taskIds };
+      });
+      return json(result, 201);
+    }],
+
+    // ----- invoices -----
+    ['POST', '/api/crm/invoices', async (req) => {
+      const b = await body(req);
+      const r = await db.transact((d) => {
+        const a = must(d, 'agreements', b.agreementId, 'Agreement');
+        d.invoices ||= [];
+        d.counters.invoice = (d.counters.invoice || 0) + 1;
+        const period = /^\d{4}-\d{2}$/.test(b.period || '') ? b.period : today().slice(0, 7);
+        // Default amount: this month's scheduled payment (the final one absorbs odd cents).
+        let cents = null;
+        if (a.startDate && a.months && a.monthlyCents) {
+          const [sy, sm] = a.startDate.split('-').map(Number);
+          const [py, pm] = period.split('-').map(Number);
+          const idx = (py - sy) * 12 + (pm - sm);
+          if (idx >= 0 && idx < a.months) cents = idx === a.months - 1 ? (a.totalCents - (a.oneTimeCents || 0)) - a.monthlyCents * (a.months - 1) : a.monthlyCents;
+          if (idx === 0 && a.oneTimeCents) cents += a.oneTimeCents;
+        }
+        const monthName = new Date(`${period}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const lines = Array.isArray(b.lines) && b.lines.length
+          ? b.lines.slice(0, 30).map((l) => ({ description: String(l.description || '').slice(0, 200), cents: Number.isInteger(l.cents) ? l.cents : 0 })).filter((l) => l.description)
+          : [{ description: `${a.name} — ${monthName}`, cents: cents ?? a.monthlyCents ?? 0 }];
+        const issue = /^\d{4}-\d{2}-\d{2}$/.test(b.issueDate || '') ? b.issueDate : today();
+        const inv = { id: newId('inv'), number: `INV-${issue.slice(0, 4)}-${String(d.counters.invoice).padStart(4, '0')}`, agreementId: a.id, accountId: a.accountId, proposalId: a.proposalId, period, issueDate: issue,
+          dueDate: /^\d{4}-\d{2}-\d{2}$/.test(b.dueDate || '') ? b.dueDate : issue, lines, totalCents: lines.reduce((x, l) => x + l.cents, 0), status: 'draft', notes: String(b.notes || '').slice(0, 1000), createdAt: nowIso(), updatedAt: nowIso(), paidAt: null };
+        d.invoices.push(inv);
+        audit(d, 'create', 'invoice', inv.id, `${inv.number} ${money(inv.totalCents)}`);
+        return inv;
+      });
+      return json({ record: r }, 201);
+    }],
+    ['POST', '/api/crm/invoices/:id/status', async (req, url, { id }) => {
+      const b = await body(req);
+      const r = await db.transact((d) => {
+        const inv = (d.invoices || []).find((x) => x.id === id) || bad('Invoice not found.', 404);
+        if (b.status === 'issued' && inv.status === 'draft') inv.status = 'issued';
+        else if (b.status === 'void' && inv.status !== 'paid') inv.status = 'void';
+        else if (b.status === 'paid' && inv.status !== 'void' && inv.status !== 'paid') {
+          inv.status = 'paid';
+          inv.paidAt = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : today();
+          const a = find(d, 'agreements', inv.agreementId);
+          if (a) a.payments.push({ id: newId('pay'), cents: inv.totalCents, date: inv.paidAt, note: `${inv.number}${b.note ? ` · ${String(b.note).slice(0, 120)}` : ''}`, invoiceId: inv.id, recordedAt: nowIso() });
+        } else bad('That change is not allowed for this invoice.', 409);
+        inv.updatedAt = nowIso();
+        audit(d, b.status, 'invoice', id, inv.number);
+        return inv;
+      });
+      return json({ record: r });
+    }],
+    ['GET', '/api/crm/invoices/:id/pdf', async (req, url, { id }) => {
+      const d = await db.read();
+      const inv = (d.invoices || []).find((x) => x.id === id) || bad('Invoice not found.', 404);
+      const acc = find(d, 'accounts', inv.accountId);
+      const a = find(d, 'agreements', inv.agreementId);
+      const prop = find(d, 'proposals', inv.proposalId);
+      const v = prop ? (prop.versions.find((x) => x.n === a?.versionN) || prop.versions.at(-1)) : null;
+      const pdf = await renderInvoicePdf({ invoice: inv, business: d.settings.business, billTo: { name: v?.data.company?.name || acc?.name || '', attn: v?.data.recipient?.name || '', email: v?.data.recipient?.email || '', address: v ? [v.data.property.address, [v.data.property.city, v.data.property.state].filter(Boolean).join(', ') + (v.data.property.zip ? ` ${v.data.property.zip}` : '')].filter((x) => x && x.trim()) : [] }, agreement: a, proposalNumber: prop?.number });
+      return pdfResponse(pdf, `${inv.number} ${acc?.name || ''}.pdf`, url.searchParams.get('download') !== '1');
     }],
     ['POST', '/api/crm/emails/flush', async () => { await flushOutbox(); return json({ ok: true }); }],
     ['POST', '/api/crm/emails/:id/retry', async (req, url, { id }) => {

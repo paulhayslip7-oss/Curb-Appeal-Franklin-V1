@@ -23,16 +23,23 @@ function list(el, ctx) {
   const paint = () => {
     const rows = S.data.proposals.filter((p) => (st.archived || !p.archived) && (!st.status || proposalStatus(p) === st.status) && (!st.q || `${p.number} ${p.title} ${accName(p.accountId)}`.toLowerCase().includes(st.q.toLowerCase())))
       .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    $('#tbl', el).innerHTML = rows.length ? `<table class="t"><thead><tr><th>Proposal</th><th>Customer</th><th>Status</th><th class="num">Monthly</th><th class="num">Contract value</th><th class="hide-m">Valid until</th><th class="hide-m">Views</th><th class="hide-m">Updated</th></tr></thead><tbody>${rows.map((p) => {
+    $('#tbl', el).innerHTML = rows.length ? `<table class="t"><thead><tr><th>Proposal</th><th>Customer</th><th>Status</th><th class="num">Monthly</th><th class="num">Contract value</th><th class="hide-m">Valid until</th><th class="hide-m">Views</th><th class="hide-m">Updated</th><th></th></tr></thead><tbody>${rows.map((p) => {
       const t = proposalTotals(p);
       const v = lockedVersion(p) || curVersion(p);
       return `<tr class="click" data-href="#/proposals/${p.id}"><td><div class="name">${esc(p.number)}</div><div class="sub2">${esc(p.title)}${p.archived ? ' · archived' : ''}${p.currentVersion > 1 ? ` · v${p.currentVersion}` : ''}</div></td>
         <td>${esc(accName(p.accountId))}</td><td>${badge(p)}</td><td class="num">${t.monthly ? money(t.monthly) : '—'}</td><td class="num">${t.contractValue ? money(t.contractValue) : '—'}</td>
-        <td class="hide-m">${esc(fmtDate(v.data.validUntil))}</td><td class="hide-m num">${p.views?.length || ''}</td><td class="hide-m small muted">${esc(ago(p.updatedAt))}</td></tr>`;
+        <td class="hide-m">${esc(fmtDate(v.data.validUntil))}</td><td class="hide-m num">${p.views?.length || ''}</td><td class="hide-m small muted">${esc(ago(p.updatedAt))}</td><td class="nowrap">${p.status === 'signed' ? `<button class="btn sm" data-pdf="${p.id}" data-signed title="Export the executed agreement">${icon('pdf')}Export PDF</button>` : lockedVersion(p) ? `<button class="btn sm" data-pdf="${p.id}" title="Export the finalized proposal">${icon('pdf')}Export PDF</button>` : ''}</td></tr>`;
     }).join('')}</tbody></table>` : '<div class="empty"><strong>No proposals match.</strong>Create one with New quote.</div>';
   };
   el.addEventListener('input', (e) => { const f = e.target.dataset.f; if (!f) return; st[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; paint(); });
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
+    const pdf = e.target.closest('[data-pdf]');
+    if (pdf) {
+      e.stopPropagation();
+      const p = get('proposals', pdf.dataset.pdf);
+      try { await download(pdf.dataset.signed !== undefined ? `/api/crm/proposals/${p.id}/pdf?doc=signed` : `/api/crm/proposals/${p.id}/pdf?version=${lockedVersion(p).n}&download=1`, `${p.number}.pdf`); } catch (err) { toast(err.message, true); }
+      return;
+    }
     const tr = e.target.closest('tr[data-href]');
     if (tr) location.hash = tr.dataset.href;
     if (e.target.closest('[data-new]')) newQuote();
@@ -197,7 +204,7 @@ function builder(el, id) {
         ${!locked ? `<button class="btn primary" style="width:100%;justify-content:center" data-act="finalize"${blockers.length ? ' disabled' : ''}>${icon('lock')}Finalize &amp; create customer link</button>` : ''}
         ${locked && link && p.status !== 'void' ? `<div><div class="flabel">Customer link${p.link.revokedAt ? ' (revoked)' : ''}</div><div class="linkbox"><input class="in" readonly value="${esc(link)}" id="plink"><button class="btn icon" title="Copy" data-act="copy">${icon('copy')}</button><a class="btn icon" title="Open" href="${esc(link)}" target="_blank" rel="noopener">${icon('eye')}</a></div><div class="small faint" style="margin-top:3px">${p.link.revokedAt ? 'This link no longer works.' : `Expires ${esc(fmtDate(p.link.expiresAt))}`}</div></div>` : ''}
         ${locked && p.status !== 'signed' && p.status !== 'void' ? `<div class="row"><button class="btn primary" data-act="email">${icon('send')}Email to customer</button><button class="btn" data-act="mark-sent">Mark as sent</button></div>` : ''}
-        <div class="row"><button class="btn" data-act="preview">${icon('eye')}Preview PDF</button><button class="btn" data-act="download">${icon('pdf')}Download</button><button class="btn icon" data-act="more" title="More">⋯</button></div>
+        <div class="row"><button class="btn" data-act="preview">${icon('eye')}Preview PDF</button><button class="btn" data-act="download">${icon('pdf')}${locked ? 'Export PDF' : 'Download draft'}</button>${p.status === 'signed' ? `<button class="btn" data-act="signed-doc">${icon('pdf')}Export signed PDF</button>` : ''}<button class="btn icon" data-act="more" title="More">⋯</button></div>
         ${locked && p.status !== 'signed' && p.status !== 'void' ? `<button class="btn" data-act="revise">${icon('pen')}Revise (new version)</button>` : ''}
       </div></div>
       <div class="panel"><div class="hd"><h2>Investment</h2></div><div class="bd"><div class="totals">

@@ -72,7 +72,7 @@ function rateLimit(req, bucket, max, windowMs = 60_000) {
  * @param store storage backend (see store.js)
  * @param env   { ADMIN_EMAIL, ADMIN_PASSWORD, SESSION_SECRET }
  */
-export function createApp(store, env = {}) {
+export function createApp(store, env = {}, opts = {}) {
   let secretPromise;
   const getSecret = () =>
     (secretPromise ??= (async () => {
@@ -642,7 +642,7 @@ export function createApp(store, env = {}) {
     return { method, re, names, fn };
   });
 
-  const crm = createCrm({ store, env, requireAdmin, getSecret, security });
+  const crm = createCrm({ store, env, requireAdmin, getSecret, security, voiceClient: opts.voiceClient });
 
   async function handle(req) {
     const url = new URL(req.url);

@@ -28,7 +28,7 @@ function business(box) {
     { name: 'email', label: 'Business email', type: 'email', value: b.email }, { name: 'phone', label: 'Phone number', type: 'tel', value: b.phone },
     { name: 'website', label: 'Website', value: b.website }, { name: 'serviceAreas', label: 'Service areas', value: b.serviceAreas },
     { name: 'address', label: 'Business address', value: b.address, span: 'full', hint: 'Shown on proposals when filled in.' },
-    { name: 'paymentInstructions', label: 'Payment instructions', type: 'textarea', value: b.paymentInstructions, span: 'full', hint: 'Shown in the pricing section of proposals when filled in.' },
+    { name: 'paymentInstructions', label: 'Payment instructions', type: 'textarea', value: b.paymentInstructions, span: 'full', hint: 'Shown on proposals and unpaid invoices when filled in.' },
     { name: 'otherContact', label: 'Additional contact information', value: b.otherContact, span: 'full' },
     { name: 'notifyEmail', label: 'Send signature notifications to', type: 'email', value: S.data.settings.notifyEmail, span: 'full' },
   ];
@@ -118,7 +118,11 @@ function integrations(box) {
       <div>${em.configured ? `Sending as <strong>${esc(em.from)}</strong>.` : 'Set RESEND_API_KEY and EMAIL_FROM in Netlify, and verify curbappealfranklin.com in Resend by adding the SPF and DKIM records it gives you. Until then, emails are queued as "not configured" and nothing is sent.'}</div>
       <div><div class="flabel">Template previews</div>${['proposalDelivery', 'proposalReminder', 'ownerSigned', 'customerSigned', 'expiringProposal', 'renewalUpcoming'].map((t) => `<button class="btn sm" data-tpl="${t}" style="margin:0 4px 4px 0">${esc(t.replace(/([A-Z])/g, ' $1').toLowerCase())}</button>`).join('')}</div>
     </div></div>
-    <div class="panel c12"><div class="hd"><h2>Site</h2></div><div class="bd small">${i.site?.sessionSecret ? '✓ SESSION_SECRET is set.' : '<span style="color:var(--amber)">SESSION_SECRET is not set: a generated secret is stored instead. Set one in Netlify for best security.</span>'} ${i.site?.url ? `SITE_URL: <code>${esc(i.site.url)}</code>` : 'SITE_URL not set: links use the address you are browsing from.'}</div></div>
+    <div class="panel c6"><div class="hd"><h2>AI voice notes (Claude)</h2><div class="tools">${i.ai?.configured ? '<span class="b green">Configured</span>' : '<span class="b amber">Not set up</span>'}</div></div><div class="bd stack small">
+      <div>${i.ai?.configured ? `Voice notes are organized by <strong>${esc(i.ai.model)}</strong> and logged to the CRM after you review them.` : 'Add ANTHROPIC_API_KEY in Netlify (from console.anthropic.com → API keys) and redeploy. Until then, voice notes are saved as plain notes.'}</div>
+      <div class="muted">Each note sends the transcript plus a compact list of your customers (names, contacts, stages) to Anthropic's API to be organized. Usage is billed to your Anthropic account; a typical note costs a few cents.</div>
+    </div></div>
+    <div class="panel c6"><div class="hd"><h2>Site</h2></div><div class="bd small">${i.site?.sessionSecret ? '✓ SESSION_SECRET is set.' : '<span style="color:var(--amber)">SESSION_SECRET is not set: a generated secret is stored instead. Set one in Netlify for best security.</span>'} ${i.site?.url ? `SITE_URL: <code>${esc(i.site.url)}</code>` : 'SITE_URL not set: links use the address you are browsing from.'}</div></div>
   </div>`;
   box.addEventListener('click', async (e) => {
     if (e.target.closest('[data-dstest]')) {

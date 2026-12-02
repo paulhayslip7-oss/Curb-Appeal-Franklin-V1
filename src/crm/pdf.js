@@ -299,3 +299,86 @@ export async function renderProposalPdf({ proposal, version, business, draft = f
   });
   return doc.save();
 }
+
+// ---------------------------------------------------------------- invoices
+export async function renderInvoicePdf({ invoice, business, billTo, agreement, proposalNumber }) {
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = {};
+  for (const k of ['serif', 'serif_semibold', 'serif_italic', 'sans', 'sans_semibold', 'script']) font[k] = await doc.embedFont(Buffer.from(F[k], 'base64'), { subset: true });
+  doc.setTitle(`Invoice ${invoice.number}`);
+  doc.setAuthor(business.name);
+  const page = doc.addPage([W, H]);
+  const text = (t, x, y, { f = font.sans, size = 10, color = C.ink, right = false } = {}) => {
+    const s = clean(t);
+    page.drawText(s, { x: right ? x - f.widthOfTextAtSize(s, size) : x, y, size, font: f, color });
+  };
+  const label = (t, x, y, right = false) => text(String(t).toUpperCase(), x, y, { f: font.sans_semibold, size: 7, color: C.gold, right });
+
+  page.drawRectangle({ x: 0, y: H - 130, width: W, height: 130, color: C.dark });
+  page.drawText('Curb Appeal', { x: M, y: H - 80, size: 34, font: font.script, color: C.cream, rotate: degrees(3) });
+  text('FRANKLIN · BRENTWOOD · NASHVILLE', M + 4, H - 100, { f: font.sans_semibold, size: 7, color: rgb(0.85, 0.76, 0.57) });
+  text('INVOICE', W - M, H - 66, { f: font.sans_semibold, size: 11, color: C.cream, right: true });
+  text(invoice.number, W - M, H - 84, { f: font.serif_semibold, size: 18, color: C.cream, right: true });
+
+  let y = H - 170;
+  label('Bill to', M, y);
+  label('Invoice date', W - M, y, true);
+  text(fmtDate(invoice.issueDate), W - M, y - 15, { right: true });
+  label('Due', W - M, y - 38, true);
+  text(fmtDate(invoice.dueDate), W - M, y - 53, { right: true });
+  y -= 15;
+  for (const l of [billTo.name, billTo.attn && `Attn: ${billTo.attn}`, ...(billTo.address || []), billTo.email].filter(Boolean)) { text(l, M, y, { size: 10.5 }); y -= 14; }
+  y -= 8;
+  if (agreement) {
+    label('Agreement', M, y);
+    y -= 14;
+    text(`${agreement.name}${proposalNumber ? ` (${proposalNumber})` : ''}`, M, y, { size: 10 });
+    y -= 13;
+    if (agreement.startDate) { text(`Term ${fmtDate(agreement.startDate)} – ${fmtDate(agreement.endDate)}`, M, y, { size: 9, color: C.muted }); y -= 13; }
+  }
+  y -= 16;
+  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.75, color: C.ink });
+  label('Description', M + 4, y - 13);
+  label('Amount', W - M - 4, y - 13, true);
+  y -= 20;
+  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.4, color: C.line });
+  for (const l of invoice.lines) {
+    y -= 18;
+    text(l.description, M + 4, y, { size: 10.5 });
+    text(money(l.cents), W - M - 4, y, { size: 10.5, right: true });
+    y -= 8;
+    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.4, color: C.line });
+  }
+  y -= 10;
+  page.drawRectangle({ x: W - M - 230, y: y - 34, width: 230, height: 34, color: C.cream });
+  text('Total due', W - M - 218, y - 22, { f: font.sans_semibold, size: 10.5 });
+  text(invoice.status === 'paid' ? money(0) : money(invoice.totalCents), W - M - 12, y - 23, { f: font.serif_semibold, size: 16, color: C.dark, right: true });
+  if (invoice.status === 'paid') text(`Paid ${fmtDate(invoice.paidAt)} · ${money(invoice.totalCents)} received`, W - M - 12, y - 48, { size: 9, color: C.green, right: true });
+  y -= 70;
+  if (invoice.notes) { label('Notes', M, y); y -= 14; for (const l of wrapLines(invoice.notes, font.sans, 10, CW)) { text(l, M, y, { size: 10, color: C.muted }); y -= 14; } y -= 6; }
+  if (business.paymentInstructions && invoice.status !== 'paid') { label('How to pay', M, y); y -= 14; for (const l of wrapLines(business.paymentInstructions, font.sans, 10, CW)) { text(l, M, y, { size: 10, color: C.muted }); y -= 14; } }
+  if (invoice.status === 'paid' || invoice.status === 'void') {
+    const stamp = invoice.status === 'paid' ? 'PAID' : 'VOID';
+    page.drawText(stamp, { x: W - M - 170, y: H - 330, size: 46, font: font.sans_semibold, color: invoice.status === 'paid' ? rgb(0.25, 0.48, 0.31) : rgb(0.61, 0.2, 0.13), opacity: 0.18, rotate: degrees(-14) });
+  }
+  if (invoice.status === 'draft') text('DRAFT — NOT YET ISSUED', W - M, 52, { f: font.sans_semibold, size: 8, color: C.gold, right: true });
+  page.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.4, color: C.line });
+  text([business.name, business.phone, business.email, business.website?.replace(/^https?:\/\//, ''), business.address].filter(Boolean).join('  ·  '), M, 28, { size: 7.5, color: C.muted });
+  text('Thank you for your business.', W - M, 28, { f: font.serif_italic, size: 9, color: C.gold, right: true });
+  return doc.save();
+}
+
+function wrapLines(t, f, size, width) {
+  const out = [];
+  for (const para of clean(t).split('\n')) {
+    let line = '';
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const tt = line ? `${line} ${w}` : w;
+      if (f.widthOfTextAtSize(tt, size) <= width) line = tt;
+      else { if (line) out.push(line); line = w; }
+    }
+    out.push(line);
+  }
+  return out;
+}

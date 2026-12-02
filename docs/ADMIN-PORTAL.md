@@ -39,6 +39,7 @@ It extends the existing site instead of replacing it: plain HTML/CSS/JavaScript 
 | `DOCUSIGN_ACCOUNT_ID` | DocuSign | API Account ID (a GUID) |
 | `DOCUSIGN_PRIVATE_KEY` | DocuSign | The RSA private key for the integration key. Paste the PEM; `\n` line breaks or base64 of the whole PEM also work. |
 | `DOCUSIGN_CONNECT_HMAC_KEY` | DocuSign webhooks | Connect HMAC secret; several comma-separated for rotation |
+| `ANTHROPIC_API_KEY` | AI voice notes | From console.anthropic.com → API keys. Optional: without it voice notes save as plain notes. |
 
 Never commit any of these. Redeploy after changing them.
 
@@ -66,6 +67,22 @@ The app uses DocuSign's eSignature REST API v2.1 with JWT Grant authentication, 
 
 Every email is queued with a unique key, so a repeated webhook can never send the same confirmation twice. Failed sends retry with back-off (up to 6 attempts), and the log is in *Settings → Email log*. Nothing is sent to a customer without you confirming it in the send preview, except the automatic thank-you after a DocuSign-verified signature and the signing verification code.
 
+## Voice notes (phone app)
+
+Install the portal on your phone: open `https://curbappealfranklin.com/admin/` in Safari, sign in, tap **Share → Add to Home Screen**. It opens full screen like an app; long-pressing the icon (Android) offers a *Voice note* shortcut.
+
+Tap the green microphone button (bottom right on every screen, or *Create → Voice note*) and talk. Where the browser supports live speech recognition (Chrome, Android, recent Safari) the mic button transcribes as you speak; on any iPhone you can also tap the text box and use the keyboard's microphone. The draft is kept on the phone until it is saved, so a dropped signal loses nothing.
+
+**Organize & log** sends the transcript, your account and contact names and the deal stage list to Claude (Anthropic API, model `claude-opus-5-5`), which returns a structured plan: the customer it matched, a clean note, activity type, any new contact or property you mentioned, follow-up tasks with dates, next follow-up, stage change and monthly estimate. You review and edit it, then **Save to CRM**. The server checks every id against the database before writing, and Claude is told never to invent prices, emails, phone numbers or addresses. With *Auto-save* on, a note is logged without the review step only when it matched an existing customer and Claude had no questions. Each note costs roughly a cent or two of API usage. Anthropic does not train on API data by default.
+
+**Save as plain note** logs the text as-is to the customer you pick, with no AI.
+
+## Invoices and PDF export
+
+*Contracts → Agreements → New invoice* creates an invoice numbered `INV-YYYY-####`, with the amount defaulted from the agreement's payment schedule for the month you pick (editable). Drafts can be previewed, then **Issue**d; issued invoices can be **Mark paid** (recorded as a payment against the agreement, so it counts as collected revenue) or **Void**ed. Paid invoices cannot be voided. **Export PDF** downloads the invoice; a paid invoice shows a PAID stamp and $0 due. Issuing does not email the customer; send the PDF yourself.
+
+Finalized quotes have **Export PDF** in the Quotes & Proposals list and builder; signed ones export the executed agreement.
+
 ---
 
 # Checklist
@@ -91,6 +108,8 @@ Every email is queued with a unique key, so a repeated webhook can never send th
 3. Resend account, the DNS records for SPF and DKIM, `RESEND_API_KEY` and `EMAIL_FROM`.
 4. Luken Wealth details: contact name and email, the exact service address, dates and prices.
 5. An attorney's review of the default terms and conditions.
+6. Optional: `ANTHROPIC_API_KEY` for AI voice-note organizing.
+7. Payment instructions for invoices (*Settings → Business*) if you want them printed on each invoice.
 
 ## Production deployment
 
