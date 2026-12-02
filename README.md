@@ -12,6 +12,8 @@ A visitor types their address and, in about a minute, sees their property from a
 | `/commercial.html` | Businesses | Commercial grounds care: the year-round standard, services, and a "Request a proposal" form (business name, property type, services) that lands in the admin pipeline tagged "Commercial inquiry" and emails the owner via Netlify Forms (`commercial-inquiry`) |
 | `/estimate.html` | You (unlisted) | The aerial pricing calculator: address → map → measured yard → monthly range. Not linked from the public site |
 | `/portal.html` | Clients & leads | Plan and price, next visit, visit reports (checklist, crew notes, before/after photos), notes to the crew |
+| `/admin` | You | **The business portal**: CRM, pipeline, proposal builder, DocuSign signing, contracts, tasks, reporting. See [docs/ADMIN-PORTAL.md](docs/ADMIN-PORTAL.md) |
+| `/proposal/<link>` | Customers | A proposal to review, download and sign (no account needed) |
 | `/admin.html` | You | Leads pipeline, contact details, confirm price, convert to client, log visits with photos, edit all pricing |
 
 A **Residential / Commercial** switch sits at the top of every public page, above a header with a **Services** mega menu (an accordion on phones).

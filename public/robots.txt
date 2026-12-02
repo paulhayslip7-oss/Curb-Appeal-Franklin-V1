@@ -1,5 +1,7 @@
 User-agent: *
 Disallow: /admin.html
+Disallow: /admin/
+Disallow: /proposal/
 Disallow: /portal.html
 Disallow: /estimate.html
 Disallow: /thanks.html

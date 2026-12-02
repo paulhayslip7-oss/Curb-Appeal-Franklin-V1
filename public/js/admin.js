@@ -419,8 +419,7 @@ $('#signout').addEventListener('click', async () => { await api('POST', '/api/au
 async function start() {
   const { user } = await api('GET', '/api/me');
   if (user?.role !== 'admin') {
-    app.innerHTML = `<div class="card auth-box" style="text-align:center"><h1 style="font-size:2.2rem">Owner sign-in</h1><p class="muted">${user ? 'You are signed in as a client. Sign out first, then sign in with the owner account.' : 'Sign in with the owner email and password.'}</p>${user ? '<a class="btn" href="/portal.html">Go to my dashboard</a>' : '<button class="btn block" id="do-login">Sign in</button>'}</div>`;
-    $('#do-login')?.addEventListener('click', async () => { if (await authModal('login')) start(); });
+    app.innerHTML = `<div class="card auth-box" style="text-align:center"><h1 style="font-size:2.2rem">Owner sign-in</h1><p class="muted">${user ? 'You are signed in as a client. Sign out first, then sign in with the owner account.' : 'Sign in with the owner email and password.'}</p>${user ? '<a class="btn" href="/portal.html">Go to my dashboard</a>' : '<a class="btn block" href="/admin/">Sign in through the admin portal</a>'}</div>`;
     return;
   }
   $('#signout').hidden = false;

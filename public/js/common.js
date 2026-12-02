@@ -123,9 +123,9 @@ export async function initHeader() {
   try { ({ user } = await api('GET', '/api/me')); } catch { /* offline */ }
   for (const link of $$('#account-link, [data-account]')) {
     link.textContent = user ? (user.role === 'admin' ? 'Owner admin' : 'My dashboard') : 'Client sign in';
-    link.href = user?.role === 'admin' ? '/admin.html' : '/portal.html';
+    link.href = user?.role === 'admin' ? '/admin/' : '/portal.html';
   }
   return user;
 }
 
-export const dashboardUrl = (user) => (user?.role === 'admin' ? '/admin.html' : '/portal.html');
+export const dashboardUrl = (user) => (user?.role === 'admin' ? '/admin/' : '/portal.html');

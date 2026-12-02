@@ -17,6 +17,8 @@ const publicDir = path.join(root, 'public');
 const dataDir = process.env.DATA_DIR || path.join(root, 'data');
 const port = Number(process.env.PORT) || 3000;
 const handle = createApp(fileStore(dataDir), process.env);
+// Local stand-in for the scheduled Netlify function.
+setInterval(() => handle.crm.cron().catch((e) => console.error('cron', e.message)), 15 * 60_000).unref();
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const MAX_BODY = 40 * 1024 * 1024;
@@ -32,8 +34,11 @@ const server = http.createServer(async (req, res) => {
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
     }
+    // Same rewrites as netlify.toml: /admin -> /admin/, /proposal/<token> -> proposal page.
+    if (url.pathname === '/admin') { res.writeHead(301, { location: '/admin/' }).end(); return; }
+    const privatePage = url.pathname.startsWith('/admin') || url.pathname.startsWith('/proposal');
     // Static files. Resolve inside ./public only.
-    let rel = decodeURIComponent(url.pathname);
+    let rel = decodeURIComponent(/^\/proposal\/[A-Za-z0-9_-]+\/?$/.test(url.pathname) ? '/proposal.html' : url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     let file = path.join(publicDir, rel);
     if (!file.startsWith(publicDir + path.sep)) { res.writeHead(403).end(); return; }
@@ -41,7 +46,7 @@ const server = http.createServer(async (req, res) => {
     // /services -> /services/ (as Netlify does), so relative links stay right
     if (!path.extname(file) && fs.existsSync(path.join(file, 'index.html'))) { res.writeHead(301, { location: `${url.pathname}/${url.search}` }).end(); return; }
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(privatePage ? { 'x-robots-tag': 'noindex, nofollow', 'x-frame-options': 'DENY' } : {}) });
     fs.createReadStream(file).pipe(res);
   } catch (err) {
     console.error(err);

@@ -718,6 +718,28 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       await flushOutbox();
       return json({ record: find(await db.read(), 'proposals', id) });
     }],
+    ['POST', '/api/crm/properties/:id/photos', async (req, url, { id }) => {
+      const b = await body(req);
+      const type = ['image/jpeg', 'image/png', 'image/webp'].includes(b.type) ? b.type : bad('Use a JPG, PNG or WebP photo.');
+      const bytes = Buffer.from(String(b.base64 || ''), 'base64');
+      if (bytes.length < 100 || bytes.length > 4 * 1024 * 1024) bad('Photos must be under 4 MB.');
+      const magic = bytes.subarray(0, 4).toString('hex');
+      if (!/^ffd8ff|^89504e47|^52494646/.test(magic)) bad('That file is not a photo.');
+      const pid = newId('pho');
+      await store.setBlob(`crm-files/photos/${id}/${pid}`, bytes, type);
+      const r = await db.transact((x) => {
+        const p = must(x, 'properties', id, 'Property');
+        p.photos = [...(p.photos || []), { id: pid, caption: String(b.caption || '').slice(0, 140), at: nowIso() }].slice(-40);
+        return p;
+      });
+      return json({ record: r }, 201);
+    }],
+    ['GET', '/api/crm/photos/:pid/:id', async (req, url, { pid, id }) => {
+      if (!/^pho_[a-f0-9]{16}$/.test(id) || !/^prp_[a-f0-9]{16}$/.test(pid)) bad('Not found.', 404);
+      const f = await store.getBlob(`crm-files/photos/${pid}/${id}`);
+      if (!f) bad('Not found.', 404);
+      return new Response(f.data, { headers: { 'content-type': f.type, 'cache-control': 'private, max-age=86400', 'x-robots-tag': 'noindex' } });
+    }],
     ['POST', '/api/crm/emails/flush', async () => { await flushOutbox(); return json({ ok: true }); }],
     ['POST', '/api/crm/emails/:id/retry', async (req, url, { id }) => {
       await db.transact((x) => { const e = must(x, 'emails', id, 'Email'); if (e.status !== 'sent') { e.status = 'queued'; e.nextAttemptAt = nowIso(); e.attempts = 0; } });

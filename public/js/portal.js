@@ -252,7 +252,7 @@ $('#signout').addEventListener('click', async () => { await api('POST', '/api/au
 async function start() {
   me = await api('GET', '/api/me');
   if (!me.user) return signedOut();
-  if (me.user.role === 'admin') { location.href = '/admin.html'; return; }
+  if (me.user.role === 'admin') { location.href = '/admin/'; return; }
   $('#who').textContent = me.user.email;
   $('#signout').hidden = false;
   if (!me.properties.length) {

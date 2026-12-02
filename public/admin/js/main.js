@@ -1,0 +1,230 @@
+// Curb Appeal admin: sign-in, shell, routing, global search, quick create.
+
+import { $, $$, api, esc, icon, toast, popMenu } from './ui.js';
+import { S, load, loadIntegrations, search, OUTSTANDING } from './state.js';
+import { editRecord, newProspect, newQuote } from './forms.js';
+
+const NAV = [
+  ['overview', 'Overview', 'overview'],
+  ['prospects', 'Prospects', 'prospects'],
+  ['contacts', 'Contacts', 'contacts'],
+  ['companies', 'Companies', 'companies'],
+  ['properties', 'Properties', 'properties'],
+  ['pipeline', 'Sales Pipeline', 'pipeline'],
+  ['proposals', 'Quotes & Proposals', 'proposals'],
+  ['contracts', 'Contracts', 'contracts'],
+  ['customers', 'Active Customers', 'customers'],
+  ['tasks', 'Tasks & Follow-Ups', 'tasks'],
+  ['services', 'Service Catalog', 'services'],
+  ['reports', 'Revenue & Reporting', 'reports'],
+  ['settings', 'Settings', 'settings'],
+];
+const PAGES = {
+  overview: () => import('./pages/overview.js'),
+  prospects: () => import('./pages/records.js'),
+  contacts: () => import('./pages/records.js'),
+  companies: () => import('./pages/records.js'),
+  properties: () => import('./pages/records.js'),
+  customers: () => import('./pages/records.js'),
+  accounts: () => import('./pages/account.js'),
+  pipeline: () => import('./pages/pipeline.js'),
+  proposals: () => import('./pages/proposals.js'),
+  contracts: () => import('./pages/contracts.js'),
+  tasks: () => import('./pages/tasks.js'),
+  services: () => import('./pages/services.js'),
+  reports: () => import('./pages/reports.js'),
+  settings: () => import('./pages/settings.js'),
+};
+
+const app = $('#app');
+const brand = '<span class="script">Curb Appeal</span><span class="sub">Franklin · Brentwood · Nashville</span>';
+
+// ---------- sign-in ----------
+function authScreen(inner) {
+  document.title = 'Sign in — Curb Appeal Admin';
+  app.innerHTML = `<div class="auth"><form class="box" novalidate><div class="logo">${brand}</div>${inner}<div class="err" role="alert" style="margin-top:10px"></div></form></div>`;
+  return $('form', app);
+}
+function showLogin(note = '') {
+  const f = authScreen(`<h1>Owner sign in</h1>${note ? `<p class="small muted" style="text-align:center;margin-top:-8px">${esc(note)}</p>` : ''}<div class="stack">
+    <label class="f"><span>Email</span><input class="in" name="email" type="email" autocomplete="username" required></label>
+    <label class="f"><span>Password</span><input class="in" name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Sign in</button>
+    <div style="text-align:center"><a href="#" data-forgot class="small">Forgot password?</a></div></div>`);
+  f.elements.email.focus();
+  f.addEventListener('click', (e) => { if (e.target.closest('[data-forgot]')) { e.preventDefault(); showForgot(); } });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button[type=submit]', f);
+    btn.disabled = true;
+    $('.err', f).textContent = '';
+    try {
+      const r = await api('POST', '/api/auth/login', { email: f.elements.email.value, password: f.elements.password.value });
+      if (r.needs2fa) return showTwoFactor(r.ticket);
+      if (r.user?.role !== 'admin') { await api('POST', '/api/auth/logout'); throw new Error('This account is not the owner account.'); }
+      start();
+    } catch (err) {
+      $('.err', f).textContent = err.message;
+      btn.disabled = false;
+    }
+  });
+}
+function showTwoFactor(ticket) {
+  const f = authScreen(`<h1>Two-step verification</h1><div class="stack"><p class="small muted" style="margin:0;text-align:center">Enter the 6-digit code from your authenticator app.</p>
+    <label class="f"><span>Code</span><input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <button class="btn primary" type="submit">Verify</button></div>`);
+  f.elements.code.focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('POST', '/api/auth/2fa', { ticket, code: f.elements.code.value }); start(); } catch (err) { $('.err', f).textContent = err.message; }
+  });
+}
+function showForgot() {
+  const f = authScreen(`<h1>Reset password</h1><div class="stack"><p class="small muted" style="margin:0">Enter the owner email address. If email is set up, a reset link valid for 30 minutes will be sent.</p>
+    <label class="f"><span>Email</span><input class="in" name="email" type="email" required></label>
+    <button class="btn primary" type="submit">Send reset link</button><div style="text-align:center"><a href="#" data-back class="small">Back to sign in</a></div></div>`);
+  f.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) { e.preventDefault(); showLogin(); } });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api('POST', '/api/auth/reset-request', { email: f.elements.email.value });
+      $('.err', f).style.color = 'var(--g7)';
+      $('.err', f).textContent = r.emailConfigured ? 'If that is the owner address, a reset link is on its way.' : 'Email is not set up yet, so a link cannot be sent. Change ADMIN_PASSWORD in Netlify instead, then redeploy.';
+    } catch (err) { $('.err', f).textContent = err.message; }
+  });
+}
+function showReset(token) {
+  const f = authScreen(`<h1>Choose a new password</h1><div class="stack">
+    <label class="f"><span>New password (12+ characters)</span><input class="in" name="p1" type="password" autocomplete="new-password" required></label>
+    <label class="f"><span>Repeat it</span><input class="in" name="p2" type="password" autocomplete="new-password" required></label>
+    <button class="btn primary" type="submit">Save password</button></div>`);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (f.elements.p1.value !== f.elements.p2.value) { $('.err', f).textContent = 'The passwords do not match.'; return; }
+    try { await api('POST', '/api/auth/reset', { token, password: f.elements.p1.value }); location.hash = ''; showLogin('Password changed. Sign in with your new password.'); } catch (err) { $('.err', f).textContent = err.message; }
+  });
+}
+
+// ---------- shell ----------
+function counts() {
+  const d = S.data;
+  return {
+    prospects: d.accounts.filter((a) => a.lifecycle === 'prospect').length,
+    proposals: d.proposals.filter((p) => !p.archived && (p.status === 'draft' || OUTSTANDING.includes(p.status))).length,
+    tasks: d.tasks.filter((t) => t.status === 'open' && t.due && t.due <= new Date().toISOString().slice(0, 10)).length,
+    customers: d.accounts.filter((a) => a.lifecycle === 'customer').length,
+  };
+}
+function shell() {
+  app.innerHTML = `<div class="shell">
+    <aside class="side" id="side">
+      <a class="brand" href="#/overview" aria-label="Curb Appeal admin home">${brand}</a>
+      <nav class="nav" aria-label="Main">${NAV.map(([k, label, ic]) => `${k === 'settings' ? '<div class="sep"></div>' : ''}<a href="#/${k}" data-nav="${k}">${icon(ic)}<span>${label}</span><span class="count" data-count="${k}"></span></a>`).join('')}</nav>
+      <div class="side-foot"><a href="/" target="_blank" rel="noopener">View website ↗</a><br><a href="/admin.html">Residential estimates (classic)</a><br><a href="#" data-signout>Sign out</a></div>
+    </aside>
+    <div class="main">
+      <header class="top">
+        <button class="btn ghost icon menu-btn" data-menu aria-label="Menu">${icon('menu')}</button>
+        <div class="search">${icon('search')}<input id="gsearch" type="search" placeholder="Search customers, contacts, properties, quotes…" autocomplete="off" aria-label="Search"><span class="kbd">/</span><div class="results" id="gresults" hidden></div></div>
+        <div class="grow"></div>
+        <button class="btn primary" data-quick>${icon('plus')}<span class="qc-label">Create</span></button>
+      </header>
+      <main class="content" id="page" aria-live="polite"></main>
+    </div>
+  </div>`;
+  const side = $('#side');
+  app.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-menu]')) side.classList.toggle('open');
+    else if (e.target.closest('.nav a')) side.classList.remove('open');
+    if (e.target.closest('[data-signout]')) { e.preventDefault(); await api('POST', '/api/auth/logout'); location.hash = ''; showLogin('Signed out.'); }
+    const q = e.target.closest('[data-quick]');
+    if (q) popMenu(q, [
+      { label: 'Prospect', icon: 'prospects', run: newProspect },
+      { label: 'Contact', icon: 'contacts', run: () => editRecord('contacts') },
+      { label: 'Company', icon: 'companies', run: () => editRecord('accounts') },
+      { label: 'Deal', icon: 'pipeline', run: () => editRecord('deals') },
+      { label: 'Property', icon: 'properties', run: () => editRecord('properties') },
+      { label: 'Quote / proposal', icon: 'proposals', run: () => newQuote() },
+      { label: 'Task', icon: 'tasks', run: () => editRecord('tasks') },
+    ]);
+  });
+  // global search
+  const input = $('#gsearch');
+  const box = $('#gresults');
+  let sel = -1;
+  const show = () => {
+    const rs = search(input.value);
+    sel = -1;
+    if (input.value.trim().length < 2) { box.hidden = true; return; }
+    let last = '';
+    box.innerHTML = rs.length ? rs.map((r, i) => `${r.g !== last ? `<div class="grp">${esc((last = r.g))}</div>` : ''}<a href="${esc(r.href)}" data-i="${i}"><span class="grow"><strong>${esc(r.label)}</strong>${r.sub ? ` <span class="muted small">${esc(r.sub)}</span>` : ''}</span></a>`).join('') : '<div class="none">No matches.</div>';
+    box.hidden = false;
+  };
+  input.addEventListener('input', show);
+  input.addEventListener('focus', show);
+  input.addEventListener('keydown', (e) => {
+    const links = $$('a', box);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      sel = Math.max(0, Math.min(links.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
+      links.forEach((l, i) => l.classList.toggle('on', i === sel));
+    } else if (e.key === 'Enter' && links[Math.max(0, sel)]) { location.hash = links[Math.max(0, sel)].getAttribute('href'); box.hidden = true; input.blur(); }
+    else if (e.key === 'Escape') { box.hidden = true; input.blur(); }
+  });
+  box.addEventListener('click', () => { box.hidden = true; input.value = ''; });
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('.search')) box.hidden = true; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); input.focus(); }
+  });
+}
+function paintNav(route) {
+  const c = counts();
+  $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === route || (route === 'accounts' && a.dataset.nav === 'prospects')));
+  for (const [k, v] of Object.entries(c)) { const el = $(`[data-count="${k}"]`); if (el) el.textContent = v || ''; }
+}
+
+// ---------- routing ----------
+let cleanup = null;
+async function route() {
+  const hash = location.hash.replace(/^#\/?/, '');
+  const [pathPart, query = ''] = hash.split('?');
+  const [name = 'overview', ...rest] = pathPart.split('/').filter(Boolean);
+  if (name === 'reset') return;
+  const key = PAGES[name] ? name : 'overview';
+  paintNav(key);
+  if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
+  // A fresh element per page, so one page's event listeners never leak into the next.
+  const old = $('#page');
+  const el = old.cloneNode(false);
+  old.replaceWith(el);
+  try {
+    const mod = await PAGES[key]();
+    cleanup = (await mod.render(el, { name: key, id: rest[0], rest, query: new URLSearchParams(query) })) || null;
+    const h = $('h1', el);
+    document.title = `${h ? h.textContent : 'Admin'} — Curb Appeal`;
+  } catch (err) {
+    console.error(err);
+    el.innerHTML = `<div class="panel"><div class="empty"><strong>Something went wrong loading this page.</strong>${esc(err.message)}</div></div>`;
+  }
+}
+
+async function start() {
+  try { await load(); } catch (err) { if (err.status === 401 || err.status === 403) return showLogin(); throw err; }
+  loadIntegrations().catch(() => {});
+  shell();
+  window.addEventListener('hashchange', route);
+  window.addEventListener('ca:data', () => { paintNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'overview'); route(); });
+  if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/overview';
+  else route();
+}
+window.addEventListener('ca:signed-out', () => { if ($('.shell')) { toast('Your session ended. Please sign in again.', true); showLogin(); } });
+
+(async () => {
+  const m = location.hash.match(/^#\/reset\/([A-Za-z0-9_-]+)/);
+  if (m) return showReset(m[1]);
+  try {
+    const me = await api('GET', '/api/me');
+    if (me.user?.role === 'admin') return start();
+  } catch { /* not signed in */ }
+  showLogin();
+})();

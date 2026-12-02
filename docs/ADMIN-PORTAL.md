@@ -1,0 +1,109 @@
+# Curb Appeal admin portal — CRM, proposals and signing
+
+The private business portal lives at **/admin** (curbappealfranklin.com/admin). Customers open proposals at **/proposal/&lt;secure-link&gt;**. The public website is unchanged; the older residential estimate console is still at `/admin.html` ("Residential estimates (classic)" in the portal sidebar).
+
+## How it is built
+
+It extends the existing site instead of replacing it: plain HTML/CSS/JavaScript in `public/`, one Node API (`src/app.js`) that runs as a Netlify Function, and Netlify Blobs for storage. No new paid services.
+
+| Piece | Where |
+| --- | --- |
+| Portal pages | `public/admin/` (no build step) |
+| Customer proposal page | `public/proposal.html`, `public/js/proposal-view.js` |
+| Pricing engine (integer cents, shared by server and browser) | `public/js/proposal-calc.js` |
+| CRM API, proposals, customer API, DocuSign webhook | `src/crm/routes.js` |
+| Validation of every record | `src/crm/model.js` |
+| Database (atomic, migrated, backed up daily) | `src/crm/db.js`, starting data in `src/crm/seed.js` |
+| Owner security (lockout, 2FA, sessions, reset) | `src/crm/security.js` |
+| PDF generation (site fonts embedded) | `src/crm/pdf.js`, `src/crm/fonts.js` |
+| DocuSign eSignature API | `src/crm/docusign.js` |
+| Email (Resend) and templates | `src/crm/email.js` |
+| Every-15-minutes job (email retries, missed webhooks, renewals) | `netlify/functions/crm-cron.mjs` |
+| Tests | `test/crm.test.js` (`npm test`) |
+
+**Database.** All CRM tables (companies, contacts, properties, neighborhoods, deals, stages, activities, services, proposals with versions and line items, agreements, signature envelopes, tasks, email events, audit log, settings) live in one JSON document in Netlify Blobs. Every change is a compare-and-swap write, so it is all-or-nothing and two writers can never overwrite each other. Records use ids and foreign keys exactly like relational tables, migrations are versioned, and a full copy is saved daily under `crm/backups/YYYY-MM-DD`. *Settings → Import & export → Full backup* downloads everything as JSON. This comfortably handles hundreds of accounts; moving to PostgreSQL later is a straight copy of the same tables.
+
+## Environment variables (Netlify → Site configuration → Environment variables)
+
+| Variable | Needed for | Notes |
+| --- | --- | --- |
+| `ADMIN_EMAIL` | Sign-in | The one owner account. Already used by the site. |
+| `ADMIN_PASSWORD` | Sign-in | Starting password. After you change or reset it in the portal, the stored hash takes over. |
+| `SESSION_SECRET` | Sessions, signing tickets | Any long random string (40+ characters). |
+| `SITE_URL` | Links in emails and the scheduled job | `https://curbappealfranklin.com` |
+| `RESEND_API_KEY` | Email | From resend.com (see below). |
+| `EMAIL_FROM` | Email | `Curb Appeal <paul@curbappealfranklin.com>` |
+| `DOCUSIGN_ENV` | DocuSign | `demo` while testing, then `production` |
+| `DOCUSIGN_INTEGRATION_KEY` | DocuSign | App's integration key |
+| `DOCUSIGN_USER_ID` | DocuSign | API Username (a GUID) |
+| `DOCUSIGN_ACCOUNT_ID` | DocuSign | API Account ID (a GUID) |
+| `DOCUSIGN_PRIVATE_KEY` | DocuSign | The RSA private key for the integration key. Paste the PEM; `\n` line breaks or base64 of the whole PEM also work. |
+| `DOCUSIGN_CONNECT_HMAC_KEY` | DocuSign webhooks | Connect HMAC secret; several comma-separated for rotation |
+
+Never commit any of these. Redeploy after changing them.
+
+## Setting up DocuSign (real integration, not a simulation)
+
+The app uses DocuSign's eSignature REST API v2.1 with JWT Grant authentication, embedded (in-session) signing, and Connect webhooks signed with HMAC.
+
+1. **Developer account.** Create a free account at developers.docusign.com. This is the *demo* environment; envelopes there are not legally binding.
+2. **App and keys.** In the developer account: *Settings → Apps and Keys → Add App and Integration Key*. Under *Authentication*, choose **Generate RSA** and copy the private key. Add the redirect URI `https://curbappealfranklin.com/admin/`. From the same page, copy the **Integration Key**, the **API Username** (`DOCUSIGN_USER_ID`) and the **API Account ID**.
+3. **Connect HMAC.** *Settings → Connect → Connect Keys → Add Secret Key*. Copy it into `DOCUSIGN_CONNECT_HMAC_KEY`. Each envelope sends its own events to `https://curbappealfranklin.com/api/docusign/connect` with HMAC turned on.
+4. **Set the variables** above in Netlify with `DOCUSIGN_ENV=demo` and redeploy.
+5. **One-time consent.** In the portal, *Settings → Integrations → Test connection*. The first time, it shows a **Grant consent** link; open it, sign in as the API user and allow. Test again: it should say *Connected*.
+6. **Test end to end with your own email**, never a customer's: finalize a test proposal addressed to yourself, open its link, choose *Review and Sign*, sign in DocuSign, and confirm the proposal turns **Signed**, the deal moves to **Closed Won**, and the two emails arrive.
+7. **Production.** After testing, request DocuSign's **go-live** review for the integration key (Apps and Keys). Production access normally requires a DocuSign plan that includes API access (an eSignature API plan); confirm with DocuSign that your plan includes **API access, embedded signing and Connect**. Then copy the production Integration Key, User ID, Account ID and a production RSA key, set `DOCUSIGN_ENV=production`, redeploy, and grant consent once more (the production consent link appears on *Test connection*).
+
+**How signing works.** When a proposal is finalized, that exact version is locked and its PDF and SHA-256 fingerprint are stored. When the customer chooses *Review and Sign*, they confirm their email (and, with email set up, a 6-digit code). The server then creates an envelope containing that exact PDF, with signature, name, title and date fields placed on hidden markers in the signature block, and requests a fresh, single-use embedded signing URL. Signing URLs are never stored or emailed. When DocuSign reports completion (Connect webhook, verified by HMAC, de-duplicated), the server asks DocuSign's API for the envelope, checks it is complete and belongs to this proposal version and recipient, downloads the signed PDF and certificate of completion, and only then marks the proposal **Signed**. The browser returning from DocuSign is never treated as proof. Declined, voided and expired envelopes are handled. Revising a proposal voids its open envelope. If a webhook is missed, the 15-minute job checks open envelopes with DocuSign.
+
+**Manual workflow (available now).** Until DocuSign is connected: finalize the proposal, *Download* the PDF, send it from your own DocuSign account, and when it comes back signed use *Record manually signed agreement* (upload the completed PDF and the certificate). These are labelled **Manual** everywhere, separate from DocuSign-verified signings.
+
+## Setting up email (Resend)
+
+1. Create an account at resend.com, then *Domains → Add domain* → `curbappealfranklin.com`.
+2. Add the DNS records Resend shows (an SPF TXT record and an MX record on the `send` subdomain, and the DKIM TXT record `resend._domainkey`) wherever the domain's DNS is managed. They do not affect your existing inbox for paul@curbappealfranklin.com. Optionally add a DMARC record (`_dmarc`, `v=DMARC1; p=none;`).
+3. When the domain shows *Verified*, create an API key with sending access and set `RESEND_API_KEY` and `EMAIL_FROM` in Netlify; redeploy.
+
+Every email is queued with a unique key, so a repeated webhook can never send the same confirmation twice. Failed sends retry with back-off (up to 6 attempts), and the log is in *Settings → Email log*. Nothing is sent to a customer without you confirming it in the send preview, except the automatic thank-you after a DocuSign-verified signature and the signing verification code.
+
+---
+
+# Checklist
+
+## Completed and tested (automated tests and in-browser checks)
+
+- **Security:** single owner account, no registration, server-side checks on every private endpoint (401/403 tested), 12-hour sessions, persistent brute-force lockout (tested), optional authenticator two-factor with replay protection (tested), password change, emailed reset link, "sign out everywhere", no indexing (`noindex` headers and robots.txt), the portal can't be framed.
+- **CRM:** prospects, contacts, companies, properties (with photos and map links), deals, activities, tasks; filters by city, neighborhood, classification, stage, service interest and value; global search; quick create; duplicate detection by email, phone, company and address; CSV import with duplicate preview, and CSV export. Data persistence was tested across reloads.
+- **Markets and neighborhoods:** Franklin, Brentwood, Nashville and Other, with the requested neighborhoods, all editable and kept separate from official addresses.
+- **Pipeline:** 14 editable stages, drag and drop (tested) plus a table view, stage totals, days in stage, and an audit trail of every move. Automatic moves: Quote In Progress → Proposal Sent → Proposal Viewed → Awaiting Signature → Closed Won. A deal only becomes Closed Won after every required agreement on it is signed (tested).
+- **Proposal builder:** multiple programs per proposal; seasonal, annual, monthly, retainer, hourly, one-time and per-service pricing; weekly visits calculated from dates (Mar 1–Oct 31 = 35, tested); total divided by contract months with exact cents (final payment absorbs the remainder, tested); itemized or one-price display; discounts and tax; optional services; private costs and margin; blockers that must be cleared before sending; autosave; preview, PDF download, finalize/lock, revise, duplicate, combine, archive, and void.
+- **PDF:** branded, paginated, with your fonts and the 10 sections in order, and no orphaned headings (checked visually).
+- **Customer page:** secure, revocable, expiring links (tested); phone layout (no sideways scroll, checked); PDF download; contact button; agreement status; no internal data in what the browser receives (tested); view tracking that ignores email link scanners (tested).
+- **DocuSign:** built against the official v2.1 API. Tested end to end against a local fake of the DocuSign API: JWT signature, envelope creation with the exact locked PDF, embedded signing URL, bad and missing HMAC rejected, duplicate webhooks ignored, verification of the completed envelope, signed document and certificate stored, exactly one owner email and one customer email.
+- **Email:** templates, preview before sending, idempotent queue, and retries (tested against a fake Resend).
+- **Dashboard and reports:** all requested metrics. Contracted revenue (from actual payment schedules) is kept separate from collected revenue (payments you record), so an 8-month agreement counts 8 payments, never 12.
+- **Seed data:** Luken Wealth (commercial, Brentwood), the deal *Luken Wealth — Commercial Property Maintenance* in *Quote In Progress*, and two draft proposals: the 8-month lawn and landscape program, and the handyman retainer with its own duration. All prices, contact, email and address are left blank, and sending is blocked until they are filled in.
+
+## Required from you
+
+1. Netlify variables: confirm `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SESSION_SECRET` are set, and add `SITE_URL`.
+2. DocuSign developer (demo) account details for sandbox testing, then production go-live and plan confirmation (steps above).
+3. Resend account, the DNS records for SPF and DKIM, `RESEND_API_KEY` and `EMAIL_FROM`.
+4. Luken Wealth details: contact name and email, the exact service address, dates and prices.
+5. An attorney's review of the default terms and conditions.
+
+## Production deployment
+
+- Merging to `main` deploys automatically (Netlify is linked to the repository).
+- This release upgrades `@netlify/blobs` to version 11, which expects the Node 22 function runtime (Netlify's current default). After deploying, check that the classic console and `/admin` both load; if not, restore the previous deploy in Netlify (*Deploys → previous → Publish deploy*) and set `AWS_LAMBDA_JS_RUNTIME=nodejs22.x`.
+- The scheduled function `crm-cron` is picked up automatically.
+
+## Known limitations and next steps
+
+- **DocuSign has not been tested against DocuSign's real sandbox yet.** It needs your developer credentials. Treat online signing as not production-ready until step 6 of the DocuSign setup passes.
+- **Email delivery tracking** records Resend's acceptance and retries failures. Bounce and open tracking would use Resend webhooks (a next step).
+- **Payments** are recorded by hand. Online payments (for example Stripe) would fill in *collected revenue* automatically.
+- **Two-factor setup** shows a setup key to type in, not a QR code.
+- **Map of prospects and customers:** not built yet. Properties already carry markets, neighborhoods and map links.
+- **Route and visit scheduling for commercial accounts:** agreements have a schedule note. Visit reports with photos are in the residential console today and could be brought into the new portal.
+- **Database:** one transactional JSON document is right for this size. Move to PostgreSQL if the business grows to many thousands of records or more users.
