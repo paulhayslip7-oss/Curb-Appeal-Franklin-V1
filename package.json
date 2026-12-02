@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Curb Appeal Franklin \u2014 instant budgetary estimates from aerial imagery, plus client dashboards.",
+  "description": "Curb Appeal Franklin — instant budgetary estimates from aerial imagery, plus client dashboards.",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
@@ -17,6 +17,7 @@
     "@anthropic-ai/sdk": "^1.16.0",
     "@netlify/blobs": "^11.1.12",
     "@pdf-lib/fontkit": "^1.1.1",
-    "pdf-lib": "^1.17.1"
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4"
   }
 }

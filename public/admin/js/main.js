@@ -18,6 +18,7 @@ const NAV = [
   ['tasks', 'Tasks & Follow-Ups', 'tasks'],
   ['services', 'Service Catalog', 'services'],
   ['reports', 'Revenue & Reporting', 'reports'],
+  ['marketing', 'Marketing', 'marketing'],
   ['settings', 'Settings', 'settings'],
 ];
 const PAGES = {
@@ -34,6 +35,7 @@ const PAGES = {
   tasks: () => import('./pages/tasks.js'),
   services: () => import('./pages/services.js'),
   reports: () => import('./pages/reports.js'),
+  marketing: () => import('./pages/marketing.js'),
   settings: () => import('./pages/settings.js'),
 };
 

@@ -896,6 +896,19 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       const pdf = await renderInvoicePdf({ invoice: inv, business: d.settings.business, billTo: { name: v?.data.company?.name || acc?.name || '', attn: v?.data.recipient?.name || '', email: v?.data.recipient?.email || '', address: v ? [v.data.property.address, [v.data.property.city, v.data.property.state].filter(Boolean).join(', ') + (v.data.property.zip ? ` ${v.data.property.zip}` : '')].filter((x) => x && x.trim()) : [] }, agreement: a, proposalNumber: prop?.number });
       return pdfResponse(pdf, `${inv.number} ${acc?.name || ''}.pdf`, url.searchParams.get('download') !== '1');
     }],
+    // ----- marketing collateral (print-ready PDFs; the artwork loads only when used) -----
+    ['GET', '/api/crm/marketing/:item', async (req, url, { item }) => {
+      const { renderCollateral, ITEMS, CAMPAIGNS } = await import('./marketing.js');
+      if (!ITEMS[item]) bad('Unknown item.', 404);
+      const q = url.searchParams;
+      const campaign = q.get('campaign') || 'franklin';
+      if (!CAMPAIGNS[campaign]) bad('Unknown campaign.');
+      const format = ITEMS[item].formats.includes(q.get('format')) ? q.get('format') : 'shop';
+      const d = await db.read();
+      const pdf = await renderCollateral(item, { campaign, format, offer: q.get('offer') || '', guides: q.get('guides') === '1', business: d.settings.business });
+      const name = `Curb Appeal Franklin ${ITEMS[item].label}${item === 'business-card' ? '' : ` - ${CAMPAIGNS[campaign].label}`}${format === 'sheet' ? ' - home print sheet' : ' - print shop'}.pdf`;
+      return pdfResponse(pdf, name, q.get('download') !== '1');
+    }],
     ['POST', '/api/crm/emails/flush', async () => { await flushOutbox(); return json({ ok: true }); }],
     ['POST', '/api/crm/emails/:id/retry', async (req, url, { id }) => {
       await db.transact((x) => { const e = must(x, 'emails', id, 'Email'); if (e.status !== 'sent') { e.status = 'queued'; e.nextAttemptAt = nowIso(); e.attempts = 0; } });

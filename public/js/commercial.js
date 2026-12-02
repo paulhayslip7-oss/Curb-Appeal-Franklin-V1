@@ -1,7 +1,7 @@
 // The commercial page: the "Request a proposal" form, opened in place.
 // The page itself is complete HTML; this script only adds the pop-up.
 
-import { $, api, esc } from './common.js';
+import { $, api, esc, leadSource } from './common.js';
 
 const SERVICES = [
   'Year-Round Grounds Maintenance',
@@ -75,7 +75,7 @@ function proposalModal() {
       // the admin pipeline, and Netlify Forms (which emails the owner).
       const saved = api('POST', '/api/inquiries', {
         kind: 'commercial', business: f.business, propertyType: f.propertyType, notes: f.notes,
-        firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email, address: f.address, services: picked,
+        firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email, address: f.address, services: picked, source: leadSource(),
       });
       const emailed = fetch('/', {
         method: 'POST',

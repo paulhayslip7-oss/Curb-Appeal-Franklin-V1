@@ -86,6 +86,16 @@ Tap the green microphone button (bottom right on every screen, or *Create → Vo
 
 **Save as plain note** logs the text as-is to the customer you pick, with no AI.
 
+## Marketing collateral
+
+*Marketing* in the portal makes print-ready PDFs on demand: a half-page flyer (5.5 × 8.5 in), a two-sided door hanger (4.25 × 11 in) and two-sided business cards (3.5 × 2 in). Pick a campaign (Franklin neighbors, Brentwood, General) and an optional offer line. Phone, email and website come from *Settings → Business*.
+
+- **Print shop PDF**: final size plus 0.125 in bleed (trim and bleed boxes set), for Vistaprint, Staples or a local printer. Order door hangers as the printer's standard door hanger product so the hole and slit match.
+- **Home print sheet**: flyers 2 per letter sheet; cards 10 per sheet on Avery 8371-style stock (backs mirrored for double-sided printing).
+- QR codes open `/get-started.html?src=<piece>-<campaign>`; the source is kept on the lead ("came from the QR code on door hanger franklin").
+
+Artwork is the website's hero illustrations and the About photos (`src/crm/marketing-art.js`). After changing the designs in `src/crm/marketing.js`, refresh the preview images with `node scripts/render-marketing-previews.mjs` (needs poppler's `pdftoppm`).
+
 ## Invoices and PDF export
 
 *Contracts → Agreements → New invoice* creates an invoice numbered `INV-YYYY-####`, with the amount defaulted from the agreement's payment schedule for the month you pick (editable). Drafts can be previewed, then **Issue**d; issued invoices can be **Mark paid** (recorded as a payment against the agreement, so it counts as collected revenue) or **Void**ed. Paid invoices cannot be voided. **Export PDF** downloads the invoice; a paid invoice shows a PAID stamp and $0 due. Issuing does not email the customer; send the PDF yourself.

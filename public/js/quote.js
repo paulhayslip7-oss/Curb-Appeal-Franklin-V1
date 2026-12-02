@@ -3,7 +3,7 @@
 // Those buttons are real links to /get-started.html, so they still work if
 // this script never loads.
 
-import { $, api, esc } from './common.js';
+import { $, api, esc, leadSource } from './common.js';
 
 // What a visitor can tick. "mowing" is the annual plan's key in pricing.js;
 // "aeration" matches a priced add-on. Admin shows the labels as ticked.
@@ -73,7 +73,7 @@ function estimateModal(preselect) {
       // Two independent routes, so a lead is never lost to one of them failing:
       // the admin pipeline, and Netlify Forms (which emails the owner).
       const labels = SERVICES.filter((s) => picked.includes(s.key)).map((s) => s.label);
-      const saved = api('POST', '/api/inquiries', { firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email, address: f.address, services: picked, serviceLabels: labels });
+      const saved = api('POST', '/api/inquiries', { firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email, address: f.address, services: picked, serviceLabels: labels, source: leadSource() });
       const emailed = fetch('/', {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },

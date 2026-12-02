@@ -1,0 +1,81 @@
+// Marketing: print-ready flyers, door hangers and business cards, generated on
+// demand from the business settings (phone, email, website).
+
+import { esc, icon } from '../ui.js';
+
+const CAMPAIGNS = [
+  ['franklin', 'Franklin neighbors', 'Speaks as a fellow Franklin resident, with your family photo and Main Street artwork.'],
+  ['brentwood', 'Brentwood', 'Lawn care from just down the road, with the Brentwood artwork and your photo.'],
+  ['general', 'General', 'For anywhere: Franklin, Brentwood and Nashville, without the neighbor angle.'],
+];
+
+const ITEMS = [
+  { id: 'flyer', title: 'Half-page flyer', size: '5.5 × 8.5 in', campaign: true, sheet: 'Home print: 2 per letter sheet (landscape), cut down the middle.',
+    shop: '5.5 × 8.5 in, 100 lb gloss or matte text, full color one side.' },
+  { id: 'door-hanger', title: 'Door hanger', size: '4.25 × 11 in · 2-sided', campaign: true, guides: true,
+    shop: '4.25 × 11 in, 14 pt cardstock, full color both sides, standard 1.25 in hole and slit die-cut.' },
+  { id: 'business-card', title: 'Business cards', size: '3.5 × 2 in · 2-sided', campaign: false, sheet: 'Home print: 10 per sheet on Avery 8371-style perforated card stock, double-sided.',
+    shop: '3.5 × 2 in, 16 pt matte cardstock, full color both sides.' },
+];
+
+const state = { campaign: 'franklin', offer: '' };
+try { Object.assign(state, JSON.parse(localStorage.getItem('ca_marketing') || '{}')); } catch { /* fresh */ }
+
+const src = (item, extra = {}) => {
+  const q = new URLSearchParams({ ...(item.campaign ? { campaign: state.campaign } : {}), ...(item.campaign && state.offer ? { offer: state.offer } : {}), ...extra });
+  return `/api/crm/marketing/${item.id}?${q}`;
+};
+
+export function render(el) {
+  el.innerHTML = `<div class="ph"><div><h1>Marketing</h1><div class="sub">Print-ready collateral with your current phone, email and website from Settings. Every QR code opens the free-estimate form, tagged with the piece it came from.</div></div></div>
+    <div class="panel"><div class="bd row" style="gap:16px;align-items:flex-end">
+      <label class="f" style="min-width:220px"><span>Campaign</span><select class="in" name="campaign">${CAMPAIGNS.map(([k, l]) => `<option value="${k}"${state.campaign === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="f grow" style="min-width:240px;flex:1"><span>Offer line (optional)</span><input class="in" name="offer" maxlength="48" placeholder="e.g. Free first mow with an annual plan" value="${esc(state.offer)}"></label>
+      <div class="small muted" id="cdesc" style="flex-basis:100%"></div>
+    </div></div>
+    <div class="mk-grid">${ITEMS.map((it) => `
+      <div class="panel mk-card" data-item="${it.id}">
+        <div class="hd"><h2>${esc(it.title)}</h2><span class="small muted">${esc(it.size)}</span></div>
+        <div class="mk-prev mk-${it.id}"></div>
+        <div class="bd stack small">
+          <div class="row">
+            <a class="btn primary sm" data-dl="shop">${icon('pdf')}Print shop PDF</a>
+            ${it.sheet ? '<a class="btn sm" data-dl="sheet">Home print sheet</a>' : ''}
+            <a class="btn ghost sm" data-open target="_blank" rel="noopener">${icon('eye')}Open</a>
+          </div>
+          <div class="muted"><strong>Print shop:</strong> ${esc(it.shop)} Includes 0.125 in bleed.</div>
+          ${it.sheet ? `<div class="muted">${esc(it.sheet)}</div>` : ''}
+          ${it.guides ? '<div class="muted"><strong>Open</strong> shows a red dashed circle where the hole is punched. It is not in the print file.</div>' : ''}
+          ${it.campaign ? '' : '<div class="muted">The same for every campaign.</div>'}
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="panel" style="margin-top:14px"><div class="hd"><h2>Printing tips</h2></div><div class="bd small stack">
+      <div>Upload the <strong>print shop PDF</strong> to any printer (Vistaprint, Staples, a local shop). It is built at final size with 0.125 in bleed, so backgrounds run to the edge after trimming.</div>
+      <div>Door hangers need a die-cut hole: choose the printer's standard door hanger product so the hole and slit match.</div>
+      <div>Only put an offer on a piece if you will honor it. It prints in a gold badge on the flyer and door hanger.</div>
+      <div>Door hangers must be hung on the door handle, not put in or on mailboxes (federal law reserves mailboxes for USPS mail).</div>
+    </div></div>`;
+
+  const refresh = () => {
+    $$('.mk-card', el).forEach((card) => {
+      const it = ITEMS.find((x) => x.id === card.dataset.item);
+      const base = it.campaign ? `${it.id}-${state.campaign}` : it.id;
+      const pages = it.id === 'flyer' ? [1] : [1, 2];
+      const prev = card.querySelector('.mk-prev');
+      const html = pages.map((n) => `<img src="/admin/marketing/${base}-${n}.jpg" alt="${esc(it.title)} ${pages.length > 1 ? (n === 1 ? 'front' : 'back') : ''} preview" loading="lazy">`).join('')
+        + (it.campaign && state.offer ? '<div class="mk-note">Open to see your offer line</div>' : '');
+      if (prev.innerHTML !== html) prev.innerHTML = html;
+      card.querySelector('[data-open]').href = src(it, it.guides ? { guides: '1' } : {});
+      card.querySelectorAll('[data-dl]').forEach((a) => { a.href = src(it, { format: a.dataset.dl, download: '1' }); a.setAttribute('download', ''); });
+    });
+    el.querySelector('#cdesc').textContent = CAMPAIGNS.find(([k]) => k === state.campaign)[2];
+    try { localStorage.setItem('ca_marketing', JSON.stringify(state)); } catch { /* private mode */ }
+  };
+  let t;
+  el.querySelector('[name=campaign]').addEventListener('change', (e) => { state.campaign = e.target.value; refresh(); });
+  el.querySelector('[name=offer]').addEventListener('input', (e) => { state.offer = e.target.value.trim(); clearTimeout(t); t = setTimeout(refresh, 600); });
+  refresh();
+}
+
+const $$ = (s, r) => [...r.querySelectorAll(s)];

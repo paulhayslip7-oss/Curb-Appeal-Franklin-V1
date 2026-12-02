@@ -129,3 +129,13 @@ export async function initHeader() {
 }
 
 export const dashboardUrl = (user) => (user?.role === 'admin' ? '/admin/' : '/portal.html');
+
+/** The printed piece (QR code) a visitor arrived from, e.g. "flyer-franklin", kept for this visit. */
+export function leadSource() {
+  try {
+    const q = new URLSearchParams(location.search).get('src');
+    if (q && /^[a-z0-9-]{2,40}$/i.test(q)) sessionStorage.setItem('ca_src', q);
+    return sessionStorage.getItem('ca_src') || '';
+  } catch { return ''; }
+}
+leadSource();
