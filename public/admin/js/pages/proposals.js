@@ -264,11 +264,24 @@ function builder(el, id) {
     if (ty === 'qty' && /\.qty$/.test(t.dataset.k)) setPath(data, t.dataset.k.replace(/qty$/, 'autoQty'), false);
     setPath(data, t.dataset.k, val);
     if (t.classList.contains('missing') && val) t.classList.remove('missing');
+    // Dates: redrawing mid-typing throws away a half-typed year (2 → 20 → 202 → 2027),
+    // so a date only redraws the form once you leave the field (see focusout below).
+    if (t.type === 'date') { t.dataset.dirty = '1'; paintAside(); touch(); return; }
     if (t.dataset.struct !== undefined || ty === 'struct' || ty === 'bool') { if (t.dataset.k.endsWith('.kind')) adaptKind(t.dataset.k); syncAuto(); paintMain(); }
     else if (/\.(qty|unitCents|cost\.\w+|cents|bps|taxBps|months|hourlyCents)$/.test(t.dataset.k) || ty === 'money' || ty === 'bps') liveAmounts();
     else if (t.dataset.k === 'title') { $('h1', el).textContent = `${p.number} · ${data.title}`; paintAside(); }
     else paintAside();
     touch();
+  });
+  el.addEventListener('focusout', (e) => {
+    const t = e.target;
+    if (t.type !== 'date' || !t.dataset.dirty || locked) return;
+    delete t.dataset.dirty;
+    if (t.dataset.t !== 'struct') return;
+    // keep the cursor in whichever field you moved to
+    const next = e.relatedTarget?.dataset?.k;
+    syncAuto(); paintMain();
+    if (next) el.querySelector(`[data-k="${CSS.escape(next)}"]`)?.focus();
   });
   el.addEventListener('change', async (e) => {
     const t = e.target;
