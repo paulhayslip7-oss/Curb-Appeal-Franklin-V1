@@ -74,7 +74,7 @@ export function fileStore(dir) {
 }
 
 // Blob storage occasionally fails a single request. Try up to three times.
-async function retry(fn) {
+export async function retry(fn) {
   let lastError;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -84,12 +84,28 @@ async function retry(fn) {
       await new Promise((r) => setTimeout(r, 120 * (attempt + 1)));
     }
   }
-  throw lastError;
+  // Never pass a storage failure through with the storage service's own status:
+  // a 401 from Blobs would look like "your session ended" and sign the owner out.
+  console.error('storage error', lastError);
+  throw Object.assign(new Error('Storage is temporarily unavailable. Please try again in a moment; you are still signed in.'), { status: 503, storage: true, cause: lastError });
 }
 
 export async function netlifyStore() {
   const { getStore } = await import('@netlify/blobs');
-  const store = getStore({ name: 'curb-appeal', consistency: 'strong' });
+  // Netlify gives every request its own short-lived Blobs access token. A warm
+  // function instance serves many requests, so the store must be opened per
+  // operation (cheap: it only reads the current request's context). Keeping
+  // one store for the life of the instance reused the first token after it
+  // expired, which broke sign-in and ended admin sessions ("Token expired").
+  const s = () => getStore({ name: 'curb-appeal', consistency: 'strong' });
+  const store = {
+    get: (...a) => s().get(...a),
+    getWithMetadata: (...a) => s().getWithMetadata(...a),
+    setJSON: (...a) => s().setJSON(...a),
+    set: (...a) => s().set(...a),
+    delete: (...a) => s().delete(...a),
+    list: (...a) => s().list(...a),
+  };
   return {
     get: (key) => retry(() => store.get(safeKey(key), { type: 'json' })),
     async getRev(key) {

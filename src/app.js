@@ -662,6 +662,22 @@ export function createApp(store, env = {}, opts = {}) {
     return { method, re, names, fn };
   });
 
+  // Admin sessions end after ADMIN_SESSION_HOURS of inactivity, not mid-work:
+  // any successful portal request more than 10 minutes into a session renews it.
+  async function renewAdminSession(req, url, res) {
+    if (res.status >= 400 || !url.pathname.startsWith('/api/crm/')) return res;
+    try {
+      const s = await session(req);
+      if (s?.role !== 'admin' || s.exp - Date.now() > ADMIN_SESSION_HOURS * 3600e3 - 10 * 60e3) return res;
+      const { exp, ...data } = s;
+      const out = new Response(res.body, res);
+      out.headers.append('set-cookie', await sessionCookie(req, data));
+      return out;
+    } catch {
+      return res;
+    }
+  }
+
   const crm = createCrm({ store, env, requireAdmin, getSecret, security, voiceClient: opts.voiceClient });
 
   async function handle(req) {
@@ -674,7 +690,7 @@ export function createApp(store, env = {}, opts = {}) {
         if (origin && new URL(origin).host !== host) bad('Cross-site request blocked.', 403);
       }
       const fromCrm = await crm.handle(req, url);
-      if (fromCrm) return fromCrm;
+      if (fromCrm) return renewAdminSession(req, url, fromCrm);
       for (const r of routes) {
         if (r.method !== req.method) continue;
         const m = url.pathname.match(r.re);
@@ -685,6 +701,7 @@ export function createApp(store, env = {}, opts = {}) {
       return json({ error: 'Not found.' }, 404);
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
+      if (err?.storage) return json({ error: err.message }, 503);
       console.error(err);
       return json({ error: 'Something went wrong on our end. Please try again.' }, 500);
     }

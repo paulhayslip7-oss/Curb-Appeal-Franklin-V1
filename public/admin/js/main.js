@@ -256,7 +256,13 @@ async function route() {
 }
 
 async function start() {
-  try { await load(); } catch (err) { if (err.status === 401 || err.status === 403) return showLogin(); throw err; }
+  try { await load(); } catch (err) {
+    if (err.status === 401 || err.status === 403) return showLogin();
+    // A server or storage hiccup is not a sign-out: offer a retry, keep the session.
+    const f = authScreen(`<h1>Couldn't load the portal</h1><div class="stack"><p class="small muted" style="margin:0;text-align:center">${esc(err.message || 'Something went wrong.')} You are still signed in.</p><button class="btn primary" type="submit">Try again</button></div>`);
+    f.addEventListener('submit', (e) => { e.preventDefault(); start(); });
+    return;
+  }
   loadIntegrations().catch(() => {});
   shell();
   window.addEventListener('hashchange', route);
