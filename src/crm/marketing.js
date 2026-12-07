@@ -401,8 +401,8 @@ async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business, home =
   const year = [
     ['Spring', 'Cleanup, fresh mulch, first mow and crisp edges.'],
     ['Summer', 'Weekly mowing, clean beds, shrubs kept in shape.'],
-    ['Fall', 'Aeration and seed, leaves cleared on schedule.'],
-    ['Winter', 'Faucets covered, debris cleared, eyes on the house.'],
+    ['Fall', 'Aeration and seed, fresh mulch, leaves cleared on schedule.'],
+    ['Winter', 'Faucets winterized, storm cleanup, hard surfaces kept clean, eyes on the house.'],
   ];
   for (const [season, what] of year) {
     p.rect(22, y + 11, DW - 44, 0.4, C.line);
