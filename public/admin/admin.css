@@ -150,7 +150,7 @@ table.t { width: 100%; border-collapse: collapse; }
 .bars { display: grid; gap: 7px; }
 .bar { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; }
 .bar .track { height: 10px; background: var(--sand); border-radius: 2px; overflow: hidden; }
-.bar .fill { height: 100%; background: var(--g7); }
+.bar .fill { display: block; height: 100%; background: var(--g7); }
 .bar .fill.gold { background: var(--gold2); }
 .bar .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chart svg { display: block; width: 100%; height: auto; }

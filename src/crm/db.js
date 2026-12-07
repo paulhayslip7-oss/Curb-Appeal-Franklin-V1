@@ -9,12 +9,14 @@
 import { initialData } from './seed.js';
 
 const KEY = 'crm/db';
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 // Ordered migrations. Each takes the data at version n-1 and returns version n.
 const MIGRATIONS = [
   // 1: initial schema and seed data
   () => initialData(),
+  // 2: expenses (bookkeeping), receipts kept in crm-files/receipts/
+  (d) => ({ ...d, expenses: d.expenses || [], schema: 2 }),
 ];
 
 function migrate(data) {

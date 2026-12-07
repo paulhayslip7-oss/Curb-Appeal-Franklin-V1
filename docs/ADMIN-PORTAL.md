@@ -76,6 +76,15 @@ Every email is queued with a unique key, so a repeated webhook can never send th
 
 A password set in the portal belongs to the email it was set for, so changing `ADMIN_EMAIL` later repeats this setup. Two-step codes stay on across that change.
 
+## Expenses
+
+*Expenses* in the portal sidebar is the bookkeeping for money going out. Each expense has a date, who was paid, what it was for, a category, how it was paid, the order or receipt number, subtotal, shipping, sales tax and total (worked out from the lines unless you type a different total), notes, and the receipt itself (PDF or photo, up to 4 MB, stored privately in Netlify Blobs under `crm-files/receipts/`).
+
+- **Add from receipt** uploads a receipt and, when `ANTHROPIC_API_KEY` is set, has Claude read it and fill in the form for you to check before saving. Without the key the form opens blank with the receipt attached.
+- Categories follow the IRS Schedule C lines (advertising, car and truck, supplies, equipment, insurance and so on), so the year's totals by category are what a tax preparer needs.
+- The page shows the year's total, this month, sales tax paid, missing receipts, totals by category and by month, and the full ledger with search and filters. *Export CSV* downloads every expense for a CPA or spreadsheet.
+- Expenses stay on their own page; they do not change revenue figures elsewhere in the portal.
+
 ## Voice notes (phone app)
 
 Install the portal on your phone: open `https://curbappealfranklin.com/admin/` in Safari, sign in, tap **Share → Add to Home Screen**. It opens full screen like an app; long-pressing the icon (Android) offers a *Voice note* shortcut.

@@ -4,7 +4,7 @@
 import { id } from './seed.js';
 import { computeProgram, computeProposal, toCents } from '../../public/js/proposal-calc.js';
 
-export const COLLECTIONS = ['accounts', 'contacts', 'properties', 'deals', 'activities', 'tasks', 'services', 'neighborhoods', 'agreements'];
+export const COLLECTIONS = ['accounts', 'contacts', 'properties', 'deals', 'activities', 'tasks', 'services', 'neighborhoods', 'agreements', 'expenses'];
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : v === null || v === undefined ? '' : String(v).trim().slice(0, max));
 const text = (v, max = 8000) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim().slice(0, max) : '');
@@ -26,6 +26,27 @@ export const LIFECYCLE = ['prospect', 'customer', 'former', 'archived'];
 export const CUSTOMER_STATUS = ['active', 'upcoming', 'paused', 'renewal_pending', 'former'];
 export const TASK_KINDS = ['follow_up', 'call', 'walkthrough', 'proposal_follow_up', 'renewal', 'maintenance', 'custom'];
 export const ACTIVITY_TYPES = ['call', 'email', 'text', 'in_person', 'meeting', 'note', 'other', 'system'];
+// Expense categories follow IRS Schedule C lines, so the year-end totals drop
+// straight onto the tax form (or into a CPA's spreadsheet).
+export const EXPENSE_CATEGORIES = [
+  ['advertising', 'Advertising & marketing'],
+  ['vehicle', 'Car & truck (gas, repairs)'],
+  ['contract_labor', 'Contract labor'],
+  ['equipment', 'Equipment & tools'],
+  ['insurance', 'Insurance'],
+  ['fees', 'Licenses, fees & bank charges'],
+  ['office', 'Office, software & phone'],
+  ['professional', 'Legal & professional'],
+  ['rent', 'Rent & storage'],
+  ['repairs', 'Equipment repairs & maintenance'],
+  ['supplies', 'Materials & supplies'],
+  ['meals', 'Meals (50% deductible)'],
+  ['travel', 'Travel'],
+  ['other', 'Other'],
+];
+export const PAYMENT_METHODS = ['card', 'bank', 'cash', 'check', 'other'];
+/** Total of an expense: the entered total, or subtotal + shipping + tax. */
+export const expenseTotal = (e) => (e.totalCents ?? ((e.subtotalCents || 0) + (e.shippingCents || 0) + (e.taxCents || 0)));
 
 /** Field cleaners. Each returns only the fields present in `b` (for PATCH). */
 const CLEAN = {
@@ -66,6 +87,13 @@ const CLEAN = {
     active: b.active === undefined ? undefined : Boolean(b.active), regulated: b.regulated === undefined ? undefined : Boolean(b.regulated),
   }),
   neighborhoods: (b) => ({ name: str(b.name, 80), market: str(b.market, 40) }),
+  expenses: (b) => ({
+    date: isoDate(b.date), vendor: str(b.vendor, 120), description: str(b.description, 300),
+    category: oneOf(b.category, EXPENSE_CATEGORIES.map((c) => c[0]), 'other'), paymentMethod: oneOf(b.paymentMethod, PAYMENT_METHODS, 'card'),
+    paidWith: str(b.paidWith, 60), reference: str(b.reference, 80),
+    subtotalCents: centsIn(b.subtotalCents), shippingCents: centsIn(b.shippingCents), taxCents: centsIn(b.taxCents), totalCents: centsIn(b.totalCents),
+    notes: text(b.notes, 4000),
+  }),
   agreements: (b) => ({
     status: oneOf(b.status, CUSTOMER_STATUS, undefined), startDate: isoDate(b.startDate), endDate: isoDate(b.endDate), renewalDate: isoDate(b.renewalDate), notes: text(b.notes, 4000),
     schedule: text(b.schedule, 2000),
@@ -93,10 +121,13 @@ export function requiredError(collection, rec) {
   if (collection === 'services' && !rec.name) return 'Enter a service name.';
   if (collection === 'neighborhoods' && (!rec.name || !rec.market)) return 'Enter a name and market.';
   if (collection === 'activities' && !rec.text) return 'Write a note for this activity.';
+  if (collection === 'expenses' && !rec.date) return 'Enter the date of the expense.';
+  if (collection === 'expenses' && !rec.vendor) return 'Enter who you paid.';
+  if (collection === 'expenses' && !(expenseTotal(rec) > 0)) return 'Enter the amount.';
   return null;
 }
 
-export const PREFIX = { accounts: 'acc', contacts: 'con', properties: 'prp', deals: 'deal', activities: 'act', tasks: 'tsk', services: 'svc', neighborhoods: 'nbh', agreements: 'agr' };
+export const PREFIX = { accounts: 'acc', contacts: 'con', properties: 'prp', deals: 'deal', activities: 'act', tasks: 'tsk', services: 'svc', neighborhoods: 'nbh', agreements: 'agr', expenses: 'exp' };
 export const newRecord = (collection, fields) => ({ id: id(PREFIX[collection]), ...fields, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
 
 // ---------- proposals ----------

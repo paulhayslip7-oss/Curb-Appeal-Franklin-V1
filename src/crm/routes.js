@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { createDb } from './db.js';
 import { id as newId } from './seed.js';
-import { COLLECTIONS, cleanFields, requiredError, newRecord, cleanProposalData, publicProposal, agreementStatus, findDuplicates, isEmail } from './model.js';
+import { COLLECTIONS, cleanFields, requiredError, newRecord, cleanProposalData, publicProposal, agreementStatus, findDuplicates, isEmail, expenseTotal, EXPENSE_CATEGORIES } from './model.js';
 import { computeProgram, computeProposal, sendBlockers, money } from '../../public/js/proposal-calc.js';
 import { renderProposalPdf } from './pdf.js';
 import { createDocusign, verifyConnectSignature, DocusignError } from './docusign.js';
@@ -34,6 +34,15 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
   const audit = (d, action, entity, id, detail = '') => d.audit.push({ at: nowIso(), by: 'owner', action, entity, id, detail: String(detail).slice(0, 300) });
   const find = (d, coll, id) => d[coll].find((x) => x.id === id);
   const must = (d, coll, id, what = 'Record') => find(d, coll, id) || bad(`${what} not found.`, 404);
+  // A receipt upload: PDF, JPG, PNG or WebP, checked by its first bytes, up to 4 MB.
+  const receiptFile = (b) => {
+    const bytes = Buffer.from(String(b.base64 || ''), 'base64');
+    if (bytes.length < 100) bad('Choose a receipt file.');
+    if (bytes.length > 4 * 1024 * 1024) bad('Receipts must be under 4 MB. Take a smaller photo or save the PDF again.');
+    const magic = bytes.subarray(0, 4).toString('hex');
+    const type = magic === '25504446' ? 'application/pdf' : /^ffd8ff/.test(magic) ? 'image/jpeg' : magic === '89504e47' ? 'image/png' : magic === '52494646' ? 'image/webp' : bad('Use a PDF or a photo (JPG, PNG, WebP).');
+    return { type, bytes };
+  };
   const body = async (req) => { try { const b = await req.json(); return b && typeof b === 'object' ? b : {}; } catch { return bad('Invalid request body.'); } };
   const siteUrl = (req) => {
     if (env.SITE_URL) return env.SITE_URL.replace(/\/$/, '');
@@ -338,6 +347,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         if (coll === 'services') Object.assign(r, { active: r.active ?? true });
         if (coll === 'accounts') Object.assign(r, { lifecycle: r.lifecycle || 'prospect' });
         if (coll === 'activities') Object.assign(r, { at: r.at || nowIso(), by: 'owner' });
+        if (coll === 'expenses') Object.assign(r, { totalCents: expenseTotal(r), receipt: null });
         d[coll].push(r);
         if (coll === 'activities') {
           if (r.accountId) { const a = find(d, 'accounts', r.accountId); if (a) a.lastContactedAt = r.at.slice(0, 10); }
@@ -355,6 +365,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       const rec = await db.transact((d) => {
         const r = must(d, coll, id);
         Object.assign(r, fields, { updatedAt: nowIso() });
+        if (coll === 'expenses' && 'totalCents' in fields && fields.totalCents === null) r.totalCents = expenseTotal(r);
         const err = requiredError(coll, r);
         if (err) bad(err);
         audit(d, 'update', coll, id, Object.keys(fields).join(', '));
@@ -364,7 +375,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
     }],
     ['DELETE', '/api/crm/c/:coll/:id', async (req, url, { coll, id }) => {
       if (!COLLECTIONS.includes(coll) || coll === 'agreements') bad('Unknown table.', 404);
-      await db.transact((d) => {
+      const gone = await db.transact((d) => {
         must(d, coll, id);
         if (coll === 'accounts') {
           if (d.deals.some((x) => x.accountId === id) || d.proposals.some((x) => x.accountId === id) || d.agreements.some((x) => x.accountId === id)) bad('This company has deals, proposals or agreements. Archive it instead.', 409);
@@ -375,9 +386,12 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         if (coll === 'properties' && (d.proposals.some((x) => x.propertyId === id) || d.agreements.some((x) => x.propertyId === id))) bad('This property is on a proposal or agreement.', 409);
         if (coll === 'neighborhoods') { d.properties.forEach((p) => { if (p.neighborhoodId === id) p.neighborhoodId = null; }); d.accounts.forEach((p) => { if (p.neighborhoodId === id) p.neighborhoodId = null; }); }
         if (coll === 'contacts') { d.deals.forEach((x) => { if (x.contactId === id) x.contactId = null; }); d.proposals.forEach((x) => { if (x.contactId === id) x.contactId = null; }); }
+        const rec = find(d, coll, id);
         d[coll] = d[coll].filter((x) => x.id !== id);
         audit(d, 'delete', coll, id);
+        return rec;
       });
+      if (coll === 'expenses' && gone?.receipt) await store.delete(`crm-files/receipts/${id}`).catch(() => {});
       return json({ ok: true });
     }],
 
@@ -745,6 +759,46 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       return new Response(f.data, { headers: { 'content-type': f.type, 'cache-control': 'private, max-age=86400', 'x-robots-tag': 'noindex' } });
     }],
 
+    // ----- expenses: receipts (PDF or photo), and reading one with Claude -----
+    ['POST', '/api/crm/expenses/read-receipt', async (req) => {
+      const b = await body(req);
+      const { type, bytes } = receiptFile(b);
+      const fields = await voice.readReceipt({ base64: bytes.toString('base64'), type });
+      const cents = (v) => (Number.isInteger(v) && v >= 0 && v < 1e10 ? v : null);
+      return json({ fields: {
+        date: /^\d{4}-\d{2}-\d{2}$/.test(fields.date || '') ? fields.date : '', vendor: String(fields.vendor || '').slice(0, 120), description: String(fields.description || '').slice(0, 300),
+        category: EXPENSE_CATEGORIES.some((c) => c[0] === fields.category) ? fields.category : 'other', paymentMethod: fields.paymentMethod || 'card', paidWith: String(fields.paidWith || '').slice(0, 60),
+        reference: String(fields.reference || '').slice(0, 80), subtotalCents: cents(fields.subtotalCents), shippingCents: cents(fields.shippingCents), taxCents: cents(fields.taxCents), totalCents: cents(fields.totalCents),
+      } });
+    }],
+    ['POST', '/api/crm/expenses/:id/receipt', async (req, url, { id }) => {
+      const b = await body(req);
+      const { type, bytes } = receiptFile(b);
+      must(await db.read(), 'expenses', id, 'Expense');
+      await store.setBlob(`crm-files/receipts/${id}`, bytes, type);
+      const r = await db.transact((x) => {
+        const e = must(x, 'expenses', id, 'Expense');
+        e.receipt = { name: String(b.name || 'receipt').replace(/[^\w .()-]/g, '').slice(0, 120) || 'receipt', type, size: bytes.length, at: nowIso() };
+        e.updatedAt = nowIso();
+        audit(x, 'update', 'expenses', id, 'receipt');
+        return e;
+      });
+      return json({ record: r }, 201);
+    }],
+    ['GET', '/api/crm/expenses/:id/receipt', async (req, url, { id }) => {
+      if (!/^exp_[a-f0-9]{16}$/.test(id)) bad('Not found.', 404);
+      const e = find(await db.read(), 'expenses', id);
+      const f = e?.receipt && await store.getBlob(`crm-files/receipts/${id}`);
+      if (!f) bad('Not found.', 404);
+      const name = (e.receipt.name || 'receipt').replace(/"/g, '');
+      return new Response(f.data, { headers: { 'content-type': f.type, 'content-disposition': `${url.searchParams.get('download') === '1' ? 'attachment' : 'inline'}; filename="${name}"`, 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' } });
+    }],
+    ['DELETE', '/api/crm/expenses/:id/receipt', async (req, url, { id }) => {
+      const r = await db.transact((x) => { const e = must(x, 'expenses', id, 'Expense'); e.receipt = null; e.updatedAt = nowIso(); return e; });
+      await store.delete(`crm-files/receipts/${id}`).catch(() => {});
+      return json({ record: r });
+    }],
+
     // ----- voice notes -----
     ['POST', '/api/crm/voice/plan', async (req) => {
       const b = await body(req);
@@ -938,6 +992,10 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         properties: [['id', 'company', 'label', 'address', 'city', 'state', 'zip', 'market', 'neighborhood', 'classification', 'type', 'lot_size', 'lawn_size', 'notes'], d.properties.map((p) => ({ id: p.id, company: acc(p.accountId), label: p.label, address: p.address, city: p.city, state: p.state, zip: p.zip, market: p.market, neighborhood: nb(p.neighborhoodId), classification: p.classification, type: p.type, lot_size: p.lotSize, lawn_size: p.lawnSize, notes: p.notes }))],
         deals: [['id', 'name', 'company', 'stage', 'monthly_value', 'total_value', 'probability', 'expected_close', 'next_follow_up', 'services'], d.deals.map((x) => ({ id: x.id, name: x.name, company: acc(x.accountId), stage: d.stages.find((s) => s.id === x.stageId)?.name || x.stageId, monthly_value: x.monthlyCents == null ? '' : (x.monthlyCents / 100).toFixed(2), total_value: x.totalCents == null ? '' : (x.totalCents / 100).toFixed(2), probability: x.probability ?? '', expected_close: x.expectedClose, next_follow_up: x.nextFollowUp || '', services: (x.services || []).join(', ') }))],
       };
+      const cat = Object.fromEntries(EXPENSE_CATEGORIES);
+      const dollars = (c) => (c == null ? '' : (c / 100).toFixed(2));
+      sets.expenses = [['date', 'vendor', 'description', 'category', 'payment_method', 'paid_with', 'reference', 'subtotal', 'shipping', 'tax', 'total', 'receipt', 'notes'],
+        [...(d.expenses || [])].sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ date: e.date, vendor: e.vendor, description: e.description, category: cat[e.category] || e.category, payment_method: e.paymentMethod, paid_with: e.paidWith, reference: e.reference, subtotal: dollars(e.subtotalCents), shipping: dollars(e.shippingCents), tax: dollars(e.taxCents), total: dollars(e.totalCents), receipt: e.receipt ? 'yes' : 'no', notes: e.notes }))];
       const set = sets[kind.replace(/\.csv$/, '')] || bad('Unknown export.', 404);
       return new Response(`﻿${toCsv(set[0], set[1])}`, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="curb-appeal-${kind.replace(/\.csv$/, '')}-${today()}.csv"`, 'cache-control': 'no-store' } });
     }],

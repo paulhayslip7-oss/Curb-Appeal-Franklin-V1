@@ -61,12 +61,65 @@ Return a plan for updating the CRM:
 
 Never invent prices, emails, phone numbers, addresses, names or dates. When unsure, leave the field empty and add a question.`;
 
+// Receipts: read a receipt or invoice (PDF or photo) into expense fields.
+const money = { anyOf: [{ type: 'integer' }, { type: 'null' }] };
+export const RECEIPT_SCHEMA = obj({
+  date: str, vendor: str, description: str,
+  category: { type: 'string', enum: ['advertising', 'vehicle', 'contract_labor', 'equipment', 'insurance', 'fees', 'office', 'professional', 'rent', 'repairs', 'supplies', 'meals', 'travel', 'other'] },
+  paymentMethod: { type: 'string', enum: ['card', 'bank', 'cash', 'check', 'other'] },
+  paidWith: str, reference: str,
+  subtotalCents: money, shippingCents: money, taxCents: money, totalCents: money,
+});
+const RECEIPT_SYSTEM = `You read receipts and invoices for Curb Appeal Franklin, a lawn care and landscape maintenance business in Franklin, Tennessee, and return the expense fields.
+
+- date: the purchase or invoice date, YYYY-MM-DD. "" if none.
+- vendor: the business that was paid, short (for example "MOO", "Home Depot").
+- description: what was bought, in a few plain words (for example "Business cards, 100").
+- category: the best fit. advertising covers business cards, flyers, door hangers, signs, ads and website costs. supplies covers mulch, seed, fertilizer, bags and other materials used on jobs. equipment covers mowers, trimmers, blowers and tools. vehicle covers gas and vehicle repairs. office covers software, phone and office supplies.
+- paymentMethod and paidWith: how it was paid; paidWith is the card brand and last four digits if shown (for example "Visa 0956"), else "".
+- reference: the order, invoice or receipt number, without "#". "" if none.
+- Amounts in whole cents (54.00 is 5400). subtotalCents is items before shipping and tax; shippingCents includes handling; totalCents is what was charged. null when not shown.
+
+Never invent anything. Leave a field empty or null when the document does not show it.`;
+
 export function createVoiceAI(env, { client } = {}) {
   const configured = Boolean(env.ANTHROPIC_API_KEY) || Boolean(client);
   let anthropic = client || null;
+  const fail = (err) => {
+    if (err instanceof Anthropic.AuthenticationError) throw Object.assign(new Error('The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.'), { status: 502 });
+    if (err instanceof Anthropic.RateLimitError) throw Object.assign(new Error('The AI service is busy. Try again in a minute.'), { status: 503 });
+    if (err instanceof Anthropic.APIError) throw Object.assign(new Error(`The AI service had a problem (${err.status ?? 'network'}). Try again or enter it by hand.`), { status: 502 });
+    throw err;
+  };
   return {
     configured,
     model: VOICE_MODEL,
+    /** Read a receipt (PDF or image bytes, base64) into expense fields. Nothing is saved. */
+    async readReceipt({ base64, type }) {
+      if (!configured) throw Object.assign(new Error('Receipt reading is not set up (ANTHROPIC_API_KEY). Enter the expense by hand.'), { status: 409 });
+      anthropic ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 55_000, maxRetries: 1 });
+      const file = type === 'application/pdf'
+        ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } }
+        : { type: 'image', source: { type: 'base64', media_type: type, data: base64 } };
+      let res;
+      try {
+        res = await anthropic.beta.messages.create({
+          model: VOICE_MODEL,
+          max_tokens: 2000,
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          output_config: { effort: 'low', format: { type: 'json_schema', schema: RECEIPT_SCHEMA } },
+          system: RECEIPT_SYSTEM,
+          messages: [{ role: 'user', content: [file, { type: 'text', text: 'Read this receipt.' }] }],
+        });
+      } catch (err) { fail(err); }
+      if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') throw Object.assign(new Error('That receipt could not be read. Enter it by hand.'), { status: 422 });
+      try {
+        return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+      } catch {
+        throw Object.assign(new Error('That receipt could not be read. Enter it by hand.'), { status: 502 });
+      }
+    },
     async plan({ transcript, context }) {
       if (!configured) throw Object.assign(new Error('AI note organizing is not set up yet (ANTHROPIC_API_KEY).'), { status: 409 });
       anthropic ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 55_000, maxRetries: 1 });
