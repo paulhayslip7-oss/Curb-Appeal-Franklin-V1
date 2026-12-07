@@ -15,6 +15,7 @@ import fontkit from '@pdf-lib/fontkit';
 import QRCode from 'qrcode';
 import * as F from './fonts.js';
 import * as ART from './marketing-art.js';
+import * as BRAND from './brand-art.js';
 
 const IN = 72;
 const BLEED = 0.125 * IN;
@@ -81,10 +82,11 @@ async function setup(title, business) {
   for (const k of ['serif', 'serif_semibold', 'serif_italic', 'sans', 'sans_semibold', 'script']) font[k] = await doc.embedFont(Buffer.from(F[k], 'base64'), { subset: true });
   const img = {};
   const image = async (k) => (img[k] ??= await doc.embedJpg(Buffer.from(ART[k], 'base64')));
+  const brand = async (k) => (img[k] ??= await doc.embedPng(Buffer.from(BRAND[k], 'base64')));
   doc.setTitle(title);
   doc.setAuthor(clean(business.owner || 'Curb Appeal Franklin'));
   doc.setCreator('Curb Appeal Franklin marketing');
-  return { doc, font, image };
+  return { doc, font, image, brand };
 }
 
 /** Drawing helpers bound to one page and an origin (the trim's lower-left corner). */
@@ -260,46 +262,111 @@ export async function renderFlyer({ campaign = 'franklin', format = 'shop', offe
 }
 
 // ---------------------------------------------------------------- door hanger
+// A quote you leave on the door. Paul walks the yard, writes a price beside
+// each service (Option A, booked one at a time) and a monthly price for the
+// year-round plan (Option B), and hangs it. Blanks are left for the pen; pass
+// `quote` to print the numbers instead (used for the filled-in preview).
 const DW = 4.25 * IN; const DH = 11 * IN;
 const HOLE_R = 0.625 * IN; const HOLE_CY = DH - 1.125 * IN;
 
-async function drawHangerFront(ctx, page, ox, oy, b, { campaign, offer, business }) {
-  const { font, image } = ctx;
-  const cp = CAMPAIGNS[campaign];
+const QUOTE_LINES = [
+  ['Mowing, edging & blowing', 'weekly, Mar–Nov', 'visit'],
+  ['Bed weeding & shrub trimming', 'monthly', 'month'],
+  ['Mulch, installed', 'once a year', 'year'],
+  ['Leaf cleanup', 'Oct–Dec', 'visit'],
+  ['Aeration & overseeding', 'every fall', 'year'],
+];
+const PLAN_POINTS = [
+  'Everything in Option A, all year',
+  'Someone at your property every week (every other week in winter)',
+  'A photo report after every visit',
+  'Problems spotted early; Paul texts you first',
+  'Faucets winterized, porch wiped down',
+];
+
+async function drawHangerFront(ctx, page, ox, oy, b, { business, quote }) {
+  const { font } = ctx;
   const p = pen(page, font, ox, oy);
   const phone = clean(business.phone || '(615) 945-1614');
+  const ink = rgb(0.12, 0.2, 0.52); // pen blue, for the filled-in preview
+  const hand = (s, x, y, size = 12, align = 'left') => p.t(s, x, y, { f: font.serif_italic, size, color: ink, align });
+  const blank = (x, y, w, color = C.ink) => page.drawLine({ start: { x: ox + x, y: oy + y - 2 }, end: { x: ox + x + w, y: oy + y - 2 }, thickness: 0.5, color });
+
   p.rect(-b, -b, DW + 2 * b, DH + 2 * b, C.paper);
-  // top: dark band around the hole, logo under it
-  const topH = 204;
+  // top band: hole, then the logo
+  const topH = 196;
   p.rect(-b, DH - topH, DW + 2 * b, topH + b, C.dark);
-  p.logo(DW / 2, DH - 172, 29, { color: C.cream, sub: C.goldLight, align: 'center' });
-  // art
-  const artH = 176;
-  p.cover(await image(cp.art), -b, DH - topH - artH, DW + 2 * b, artH, 0.5, 0.7);
-  let y = DH - topH - artH - 34;
-  if (offer) {
-    p.rect(22, DH - topH - artH - 13, DW - 44, 26, C.gold);
-    p.t(offer, DW / 2, DH - topH - artH - 4, { f: font.sans_semibold, size: 9.5, color: C.white, align: 'center' });
-    y -= 22;
-  }
-  p.t(cp.eyebrow.toUpperCase(), DW / 2, y, { f: font.sans_semibold, size: 6.6, color: C.gold, spacing: 1, align: 'center' });
+  const lw = 196; const logo = await ctx.brand('logoReversed');
+  page.drawImage(logo, { x: ox + (DW - lw) / 2, y: oy + DH - topH + 18, width: lw, height: lw * logo.height / logo.width });
+
+  // heading and who/where
+  let y = DH - topH - 34;
+  p.t('Sorry we missed you.', 22, y, { f: font.serif_semibold, size: 21, color: C.dark });
+  y -= 15;
+  p.t('Here is a quote for your yard. No need to be home.', 22, y, { size: 8.4, color: C.muted });
+  y -= 24;
+  p.t('For', 22, y, { size: 8, color: C.muted }); blank(42, y, DW - 64);
+  if (quote?.address) hand(quote.address, 46, y + 1, 11);
+  y -= 20;
+  p.t('Date', 22, y, { size: 8, color: C.muted }); blank(46, y, 90);
+  if (quote?.date) hand(quote.date, 50, y + 1, 11);
+  p.t('Quoted by Paul Hayslip', DW - 22, y, { size: 8, color: C.muted, align: 'right' });
+
+  // Option A
   y -= 30;
-  for (const l of p.wrap(cp.headline, font.serif_semibold, 28, DW - 44)) { p.t(l, DW / 2, y, { f: font.serif_semibold, size: 28, color: C.dark, align: 'center' }); y -= 29; }
-  y -= 2;
-  y = p.para(cp.intro, 26, y, DW - 52, { size: 9.2, lead: 13, align: 'center' });
-  y -= 10;
-  y -= 2;
-  PERKS.forEach(([a]) => { p.check(40, y + 3.4, 5.6); p.t(a, 52, y, { f: font.sans_semibold, size: 8.8, color: C.dark }); y -= 18; });
-  // CTA (bleeds)
-  const bandH = 150;
-  p.rect(-b, -b, DW + 2 * b, bandH + b, C.dark);
-  p.t('YOUR FREE ESTIMATE', DW / 2, bandH - 24, { f: font.sans_semibold, size: 6.8, color: C.goldLight, spacing: 1.1, align: 'center' });
-  p.t(`Text Paul ${phone}`, DW / 2, bandH - 49, { f: font.serif_semibold, size: 19, color: C.cream, align: 'center' });
-  const qs = 66;
-  await qr(page, qrUrl(business, 'door-hanger', campaign), ox + 28, oy + 18, qs);
-  p.t('Scan to request', 28 + qs + 12, 62, { f: font.sans_semibold, size: 8.4, color: C.cream });
-  p.t('your free estimate', 28 + qs + 12, 50, { f: font.sans_semibold, size: 8.4, color: C.cream });
-  p.t(host(business.website), 28 + qs + 12, 32, { size: 8, color: C.goldLight });
+  p.t('Option A', 22, y, { f: font.serif_semibold, size: 15, color: C.dark });
+  p.t('Book services one at a time', DW - 22, y + 1, { size: 7.8, color: C.muted, align: 'right' });
+  y -= 8;
+  p.rect(22, y, DW - 44, 0.8, C.dark);
+  const priceX = DW - 22 - 82;
+  QUOTE_LINES.forEach(([name, when, per], i) => {
+    y -= 22;
+    p.t(name, 22, y + 3, { f: font.sans_semibold, size: 8.2, color: C.ink });
+    p.t(when, 22, y - 7, { size: 6.8, color: C.muted });
+    p.t('$', priceX, y, { size: 8.6, color: C.ink }); blank(priceX + 7, y, 42);
+    p.t(`/ ${per}`, DW - 22, y, { size: 7, color: C.muted, align: 'right' });
+    if (quote?.lines?.[i] != null) hand(String(quote.lines[i]), priceX + 28, y + 1, 12.5, 'center');
+    if (i < QUOTE_LINES.length - 1) p.rect(22, y - 12, DW - 44, 0.4, C.line);
+  });
+  y -= 26;
+  p.rect(22, y + 12, DW - 44, 0.8, C.dark);
+  p.t('Booked separately, about', 22, y - 2, { f: font.sans_semibold, size: 8.4, color: C.dark });
+  p.t('$', priceX, y - 2, { size: 8.6, color: C.ink }); blank(priceX + 7, y - 2, 42);
+  p.t('/ year', DW - 22, y - 2, { size: 7, color: C.muted, align: 'right' });
+  if (quote?.aYear) hand(quote.aYear, priceX + 28, y - 1, 12.5, 'center');
+
+  // Option B: the one we want them to pick
+  const bandH = 64;
+  const boxTop = y - 22; const boxBot = bandH + 14;
+  p.rect(14, boxBot, DW - 28, boxTop - boxBot, C.green);
+  let by = boxTop - 28;
+  p.t('Option B', 28, by, { f: font.serif_semibold, size: 18, color: C.cream });
+  p.t('YEAR-ROUND CARE', DW - 28, by + 2, { f: font.sans_semibold, size: 6.4, color: C.goldLight, spacing: 1, align: 'right' });
+  by -= 24;
+  for (const pt of PLAN_POINTS) {
+    const lines = p.wrap(pt, font.sans, 8.6, DW - 76);
+    page.drawCircle({ x: ox + 32, y: oy + by + 2.8, size: 1.7, color: C.goldLight });
+    for (const l of lines) { p.t(l, 40, by, { size: 8.6, color: C.cream }); by -= 12; }
+    by -= 5;
+  }
+  // price sits on the bottom of the box
+  const py = boxBot + 40;
+  p.rect(28, py + 30, DW - 56, 0.5, C.mid);
+  p.t('$', 28, py, { f: font.serif_semibold, size: 20, color: C.cream });
+  blank(44, py, 92, C.cream);
+  if (quote?.monthly) p.t(quote.monthly, 90, py + 1, { f: font.serif_italic, size: 24, color: rgb(1, 1, 1), align: 'center' });
+  p.t('/ month', 142, py, { size: 9.4, color: C.cream });
+  p.t('12 months, equal payments', 28, py - 20, { size: 7.4, color: C.goldLight });
+  const sv = DW - 28 - 108;
+  p.t('Save $', sv, py - 20, { f: font.sans_semibold, size: 7.6, color: C.cream });
+  const svx = sv + font.sans_semibold.widthOfTextAtSize('Save $', 7.6) + 2;
+  blank(svx, py - 20, 40, C.cream);
+  p.t('a year', DW - 28, py - 20, { f: font.sans_semibold, size: 7.6, color: C.cream, align: 'right' });
+  if (quote?.save) p.t(quote.save, svx + 20, py - 19, { f: font.serif_italic, size: 12, color: rgb(1, 1, 1), align: 'center' });
+
+  // accept
+  p.t('To say yes, text "B" or "A" to', DW / 2, 44, { size: 8, color: C.muted, align: 'center' });
+  p.t(`Paul ${phone}`, DW / 2, 24, { f: font.serif_semibold, size: 17, color: C.dark, align: 'center' });
 }
 
 async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business }) {
@@ -308,57 +375,67 @@ async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business }) {
   const p = pen(page, font, ox, oy);
   const phone = clean(business.phone || '(615) 945-1614');
   p.rect(-b, -b, DW + 2 * b, DH + 2 * b, C.cream);
-  // keep the hole area clear; small script under it
-  p.t('Curb Appeal', DW / 2, HOLE_CY - HOLE_R - 30, { f: font.script, size: 19, color: C.green, align: 'center' });
-  let y = HOLE_CY - HOLE_R - 66;
-  p.t('YOUR YARD, ALL YEAR', DW / 2, y, { f: font.sans_semibold, size: 6.8, color: C.gold, spacing: 1.1, align: 'center' });
-  y -= 26;
-  p.t('Every season, handled.', DW / 2, y, { f: font.serif_semibold, size: 21, color: C.dark, align: 'center' });
-  y -= 22;
-  for (const [name, months, what] of SEASONS) {
-    p.rect(22, y - 40, DW - 44, 46, C.paper, { borderColor: C.line, borderWidth: 0.6 });
-    p.t(name, 34, y - 12, { f: font.serif_semibold, size: 13, color: C.green });
-    p.t(months.toUpperCase(), DW - 34, y - 11, { f: font.sans_semibold, size: 6.4, color: C.gold, align: 'right', spacing: 0.8 });
-    p.para(what, 34, y - 27, DW - 68, { size: 8.2, lead: 10.5, color: C.ink });
-    y -= 54;
-  }
-  y -= 8;
-  p.t('Book one service or the whole year:', DW / 2, y, { f: font.sans_semibold, size: 8.2, color: C.dark, align: 'center' });
-  y -= 14;
-  for (const l of p.wrap(SERVICES.join(' · '), font.sans, 7.8, DW - 48)) { p.t(l, DW / 2, y, { size: 7.8, color: C.muted, align: 'center' }); y -= 11; }
-  // note from Paul
+  // keep the hole clear; logo under it
+  const lw = 150; const logo = await ctx.brand('logoFull');
+  const lh = lw * logo.height / logo.width;
+  page.drawImage(logo, { x: ox + (DW - lw) / 2, y: oy + HOLE_CY - HOLE_R - 22 - lh, width: lw, height: lh });
+  let y = HOLE_CY - HOLE_R - lh - 62;
+  p.t('Why most neighbors pick B', 22, y, { f: font.serif_semibold, size: 17, color: C.dark });
   y -= 16;
-  const boxH = 128;
+  y = p.para('Option A gets the jobs done. Option B means someone is looking after the outside of your home every week, all year, for less than the jobs cost on their own.', 22, y, DW - 44, { size: 8.4, lead: 12, color: C.ink });
+  y -= 20;
+  const year = [
+    ['Spring', 'Cleanup, fresh mulch, first mow and crisp edges.'],
+    ['Summer', 'Weekly mowing, clean beds, shrubs kept in shape.'],
+    ['Fall', 'Aeration and seed, leaves cleared on schedule.'],
+    ['Winter', 'Faucets covered, debris cleared, eyes on the house.'],
+  ];
+  for (const [season, what] of year) {
+    p.rect(22, y + 11, DW - 44, 0.4, C.line);
+    p.t(season, 22, y - 3, { f: font.serif_semibold, size: 11, color: C.green });
+    p.para(what, 80, y - 2, DW - 102, { size: 8.2, lead: 10, color: C.ink });
+    y -= 34;
+  }
+  p.rect(22, y + 11, DW - 44, 0.4, C.line);
+  y -= 22;
+  p.t('How it works', 22, y, { f: font.serif_semibold, size: 13, color: C.dark });
+  y -= 18;
+  const steps = ['Text Paul "A" or "B".', 'We walk the yard together and lock in your price.', 'First visit within the week.'];
+  steps.forEach((s, i) => {
+    p.t(`${i + 1}`, 26, y, { f: font.serif_semibold, size: 11, color: C.gold });
+    y = p.para(s, 40, y, DW - 62, { size: 8.8, lead: 11, color: C.ink }) - 9;
+  });
+  // note from Paul
+  y -= 14;
+  const boxH = 92;
   p.rect(-b, y - boxH, DW + 2 * b, boxH, C.dark);
   if (cp.photo) {
-    const r = 30; const cx = 22 + r; const cy = y - boxH / 2;
+    const r = 28; const cx = 22 + r; const cy = y - boxH / 2;
     page.drawCircle({ x: ox + cx, y: oy + cy, size: r + 2.5, color: C.goldLight });
     p.clipCircle(cx, cy, r, () => p.cover(ctx.family, cx - r, cy - r, 2 * r, 2 * r, 0.32, 0.35));
   }
-  const tx = cp.photo ? 96 : 26; const tw = DW - tx - 22;
+  const tx = cp.photo ? 92 : 26; const tw = DW - tx - 22;
   const note = campaign === 'franklin'
     ? 'Franklin is home for my wife Britney, our Bernese Mountain Dog and me. I treat every yard on our streets like my own.'
     : 'Ten years in lawn care taught me what matters most: reliability, clear communication and promises kept.';
-  let ny = y - 26;
-  ny = p.para(note, tx, ny, tw, { f: font.serif_italic, size: 10.4, lead: 13.4, color: C.cream });
+  let ny = y - 30;
+  ny = p.para(note, tx, ny, tw, { f: font.serif_italic, size: 10.6, lead: 14, color: C.cream });
   p.t(`— ${cp.sign}`, tx, ny - 4, { f: font.sans_semibold, size: 7.6, color: C.goldLight });
   // contact
   const cy0 = (y - boxH) / 2 + 6;
-  const qs = 72;
-  await qr(page, qrUrl(business, 'door-hanger', campaign), ox + 26, oy + cy0 - qs / 2, qs, { light: C.cream });
-  const cx0 = 26 + qs + 14;
-  p.t('FREE ESTIMATE', cx0, cy0 + 22, { f: font.sans_semibold, size: 6.6, color: C.gold, spacing: 1 });
-  p.t('Text or call', cx0, cy0 + 6, { f: font.serif_semibold, size: 13, color: C.dark });
-  p.t(phone, cx0, cy0 - 10, { f: font.serif_semibold, size: 15, color: C.dark });
-  p.t(host(business.website), cx0, cy0 - 26, { size: 8.4, color: C.green });
-  p.t('Lawn care & landscape maintenance · Franklin, Brentwood & Nashville', DW / 2, 18, { size: 6.2, color: C.muted, align: 'center' });
+  const qs = 66;
+  await qr(page, qrUrl(business, 'door-hanger', campaign), ox + 24, oy + cy0 - qs / 2, qs, { light: C.cream });
+  const cx0 = 24 + qs + 14;
+  p.t('Questions first?', cx0, cy0 + 14, { f: font.serif_semibold, size: 12, color: C.dark });
+  p.t(phone, cx0, cy0 - 3, { f: font.serif_semibold, size: 15, color: C.dark });
+  p.t(host(business.website), cx0, cy0 - 18, { size: 8.2, color: C.green });
 }
 
-export async function renderDoorHanger({ campaign = 'franklin', offer = '', business, guides = false }) {
+export async function renderDoorHanger({ campaign = 'franklin', business, guides = false, quote = null }) {
   const ctx = await setup(`Curb Appeal Franklin door hanger (${CAMPAIGNS[campaign].label})`, business);
   ctx.family = await ctx.image('familyTall');
   const front = addDesignPage(ctx.doc, DW, DH, BLEED);
-  await drawHangerFront(ctx, front, BLEED, BLEED, BLEED, { campaign, offer, business });
+  await drawHangerFront(ctx, front, BLEED, BLEED, BLEED, { business, quote });
   const back = addDesignPage(ctx.doc, DW, DH, BLEED);
   await drawHangerBack(ctx, back, BLEED, BLEED, BLEED, { campaign, business });
   if (guides) {
@@ -372,49 +449,111 @@ export async function renderDoorHanger({ campaign = 'franklin', offer = '', busi
 }
 
 // ---------------------------------------------------------------- business cards
+// Front: the logo, nothing else. Back: who, how to reach him, what he does.
+// `style` picks one of the layouts below (4 is the default).
 const CWD = 3.5 * IN; const CHT = 2 * IN;
+const CARD_SERVICES = ['Lawn care', 'Mulch & shrubs', 'Aeration & seeding', 'Leaf removal'];
+const CARD_SLOGAN = 'The most communicative, dependable lawn care around.';
+export const CARD_STYLES = {
+  1: 'Cream front, two-column back',
+  2: 'Green front, centered back',
+  3: 'Cream front, green back',
+  4: 'Cream front, services along the bottom',
+};
 
-function drawCardFront(ctx, page, ox, oy, b) {
+async function drawCardFront(ctx, page, ox, oy, b, style = 4) {
   const p = pen(page, ctx.font, ox, oy);
-  p.rect(-b, -b, CWD + 2 * b, CHT + 2 * b, C.dark);
-  p.logo(CWD / 2, CHT / 2 - 2, 34, { color: C.cream, sub: C.goldLight, align: 'center' });
-  p.rect(CWD / 2 - 14, 22, 28, 0.8, C.goldLight);
+  const dark = style === 2;
+  p.rect(-b, -b, CWD + 2 * b, CHT + 2 * b, dark ? C.dark : C.cream);
+  const logo = await ctx.brand(dark ? 'logoReversed' : 'logoFull');
+  const w = 172; const h = w * logo.height / logo.width;
+  page.drawImage(logo, { x: ox + (CWD - w) / 2, y: oy + (CHT - h) / 2 + 2, width: w, height: h });
 }
 
-async function drawCardBack(ctx, page, ox, oy, b, { business }) {
+async function drawCardBack(ctx, page, ox, oy, b, { business, style = 4 }) {
   const { font } = ctx;
   const p = pen(page, font, ox, oy);
+  const name = clean(business.owner || 'Paul Hayslip');
+  const phone = clean(business.phone || '(615) 945-1614');
+  const email = clean(business.email || '');
+  const web = host(business.website);
+
+  if (style === 2) {
+    // centered and stacked, one line of services
+    p.rect(-b, -b, CWD + 2 * b, CHT + 2 * b, C.paper);
+    p.t(name, CWD / 2, CHT - 40, { f: font.serif_semibold, size: 16, color: C.dark, align: 'center' });
+    p.t('Owner', CWD / 2, CHT - 53, { size: 7.4, color: C.gold, align: 'center' });
+    p.t(phone, CWD / 2, 70, { f: font.sans_semibold, size: 9.4, color: C.ink, align: 'center' });
+    p.t([email, web].filter(Boolean).join('   ·   '), CWD / 2, 57, { size: 7, color: C.ink, align: 'center' });
+    p.rect(CWD / 2 - 90, 40, 180, 0.5, C.line);
+    p.t('Mowing · Beds & shrubs · Mulch · Leaves · Aeration', CWD / 2, 24, { size: 6.8, color: C.green, align: 'center' });
+    return;
+  }
+  if (style === 3) {
+    // dark back, services left, contact right
+    p.rect(-b, -b, CWD + 2 * b, CHT + 2 * b, C.dark);
+    p.t(name, 20, CHT - 34, { f: font.serif_semibold, size: 15, color: C.cream });
+    p.t('Owner', 20, CHT - 47, { size: 7.4, color: C.goldLight });
+    let y = 50;
+    [[phone, font.sans_semibold, 9], [email, font.sans, 7.2], [web, font.sans, 7.2]].filter((r) => r[0]).forEach(([v, f, size]) => { p.t(v, 20, y, { f, size, color: C.cream }); y -= 13; });
+    let sy = CHT - 34;
+    for (const s of CARD_SERVICES) { p.t(s, CWD - 20, sy, { size: 7.4, color: C.cream, align: 'right' }); sy -= 12.5; }
+    p.t('Year-round, one price.', CWD - 20, 24, { f: font.serif_italic, size: 8, color: C.goldLight, align: 'right' });
+    return;
+  }
+  if (style === 4) {
+    // contact on top, services in a band along the bottom
+    p.rect(-b, -b, CWD + 2 * b, CHT + 2 * b, C.paper);
+    p.t(name, 20, CHT - 34, { f: font.serif_semibold, size: 15, color: C.dark });
+    p.t('Owner', 20, CHT - 47, { size: 7.4, color: C.gold });
+    let y = CHT - 32;
+    [[phone, font.sans_semibold, 9], [email, font.sans, 7.2], [web, font.sans, 7.2]].filter((r) => r[0]).forEach(([v, f, size]) => { p.t(v, CWD - 20, y, { f, size, color: C.ink, align: 'right' }); y -= 13; });
+    p.t(CARD_SLOGAN, 20, 64, { f: font.serif_italic, size: 9.4, color: C.green });
+    // services: a 2 x 2 grid in a green band
+    const bandH = 46;
+    p.rect(-b, -b, CWD + 2 * b, bandH + b, C.green);
+    const colX = [20, CWD / 2 + 8];
+    CARD_SERVICES.forEach((sv, i) => {
+      const x = colX[i % 2]; const y = i < 2 ? 27 : 12;
+      page.drawCircle({ x: ox + x + 2, y: oy + y + 2.7, size: 1.7, color: C.goldLight });
+      p.t(sv, x + 9, y, { f: font.sans_semibold, size: 8, color: C.cream });
+    });
+    return;
+  }
+  // style 1: two columns
   p.rect(-b, -b, CWD + 2 * b, CHT + 2 * b, C.paper);
-  p.rect(-b, -b, 9 + b, CHT + 2 * b, C.green);
-  p.t(clean(business.owner || 'Paul Hayslip'), 24, CHT - 34, { f: font.serif_semibold, size: 16, color: C.dark });
-  p.t('OWNER · CURB APPEAL FRANKLIN', 24, CHT - 47, { f: font.sans_semibold, size: 5.8, color: C.gold, spacing: 0.8 });
-  const rows = [['Text / call', clean(business.phone || '(615) 945-1614')], ['Email', clean(business.email || '')], ['Web', host(business.website)]].filter((r) => r[1]);
-  let y = CHT - 72;
-  for (const [k, v] of rows) { p.t(k.toUpperCase(), 24, y, { f: font.sans_semibold, size: 5.4, color: C.muted, spacing: 0.6 }); p.t(v, 66, y, { size: 7.8, color: C.ink }); y -= 14; }
-  p.t('Lawn care & landscape maintenance', 24, 16, { f: font.serif_italic, size: 8.4, color: C.green });
-  const qs = 50;
-  await qr(page, qrUrl(business, 'card', 'general'), ox + CWD - 12 - qs, oy + CHT - 14 - qs, qs, { light: C.paper });
-  p.t('Free estimate', CWD - 12 - qs / 2, CHT - 14 - qs - 8, { size: 5.6, color: C.muted, align: 'center' });
+  const L = 20; const top = CHT - 34;
+  p.t(name, L, top, { f: font.serif_semibold, size: 15, color: C.dark });
+  p.t('Owner', L, top - 13, { size: 7.4, color: C.gold });
+  let y = 50;
+  [phone, email, web].filter(Boolean).forEach((v, i) => { p.t(v, L, y, { f: i === 0 ? font.sans_semibold : font.sans, size: i === 0 ? 9 : 7.4, color: C.ink }); y -= 13; });
+  const vx = 160;
+  page.drawLine({ start: { x: ox + vx, y: oy + 22 }, end: { x: ox + vx, y: oy + CHT - 22 }, thickness: 0.5, color: C.line });
+  let sy = top;
+  for (const s of CARD_SERVICES) { p.t(s, vx + 13, sy, { size: 7.4, color: C.ink }); sy -= 12.5; }
+  p.t('Year-round care,', vx + 13, 37, { f: font.serif_italic, size: 8, color: C.green });
+  p.t('one monthly price.', vx + 13, 27, { f: font.serif_italic, size: 8, color: C.green });
 }
 
-export async function renderBusinessCards({ format = 'shop', business }) {
+export async function renderBusinessCards({ format = 'shop', business, style = 4 }) {
+  style = CARD_STYLES[Number(style)] ? Number(style) : 4;
   const ctx = await setup('Curb Appeal Franklin business cards', business);
   if (format === 'sheet') {
     // 2 x 5 on Letter: 0.75 in side margins, 0.5 in top/bottom (Avery 8371 layout).
     const pos = [];
     for (let r = 0; r < 5; r++) for (let c = 0; c < 2; c++) pos.push([0.75 * IN + c * CWD, 11 * IN - 0.5 * IN - (r + 1) * CHT, c]);
     const front = ctx.doc.addPage([8.5 * IN, 11 * IN]);
-    for (const [x, y] of pos) { drawCardFront(ctx, front, x, y, 0); }
+    for (const [x, y] of pos) await drawCardFront(ctx, front, x, y, 0, style);
     cutMarks(front, 0.75 * IN, 0.5 * IN, 2 * CWD, 5 * CHT);
     const back = ctx.doc.addPage([8.5 * IN, 11 * IN]);
     // backs are mirrored left-right so they line up when printed double-sided
-    for (const [x, y, c] of pos) await drawCardBack(ctx, back, c === 0 ? x + CWD : x - CWD, y, 0, { business });
+    for (const [x, y, c] of pos) await drawCardBack(ctx, back, c === 0 ? x + CWD : x - CWD, y, 0, { business, style });
     cutMarks(back, 0.75 * IN, 0.5 * IN, 2 * CWD, 5 * CHT);
   } else {
     const front = addDesignPage(ctx.doc, CWD, CHT, BLEED);
-    drawCardFront(ctx, front, BLEED, BLEED, BLEED);
+    await drawCardFront(ctx, front, BLEED, BLEED, BLEED, style);
     const back = addDesignPage(ctx.doc, CWD, CHT, BLEED);
-    await drawCardBack(ctx, back, BLEED, BLEED, BLEED, { business });
+    await drawCardBack(ctx, back, BLEED, BLEED, BLEED, { business, style });
   }
   return ctx.doc.save();
 }
