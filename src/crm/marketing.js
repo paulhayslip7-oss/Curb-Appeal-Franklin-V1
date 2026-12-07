@@ -271,7 +271,7 @@ const DW = 4.25 * IN; const DH = 11 * IN;
 const HOLE_R = 0.625 * IN; const HOLE_CY = DH - 1.125 * IN;
 
 const QUOTE_LINES = [
-  ['Mowing, edging & blowing', 'weekly, Mar–Nov, or as needed', 'visit'],
+  ['Mowing, edging & blowing', 'weekly, Mar–Nov', 'visit'],
   ['Bed weeding & shrub trimming', 'monthly, or as needed', 'month'],
   ['Mulch, installed', 'twice a year, spring & fall', 'application'],
   ['Leaf cleanup', 'Oct–Dec', 'month'],
