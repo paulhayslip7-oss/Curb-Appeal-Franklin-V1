@@ -14,6 +14,29 @@ import { createToken, readToken } from '../auth.js';
 import { createVoiceAI } from './voice.js';
 import { renderInvoicePdf } from './pdf.js';
 
+// Every stored file the backup should hold, with a readable path in the zip.
+export function backupFiles(d, properties = [], visits = []) {
+  const ext = (type) => ({ 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type] || 'bin');
+  const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const out = [];
+  const add = (key, path) => { if (key && !out.some((f) => f.key === key)) out.push({ key, path }); };
+  for (const e of d.expenses || []) if (e.receipt) add(`crm-files/receipts/${e.id}`, `receipts/${e.date}-${slug(e.vendor)}-${e.id}.${ext(e.receipt.type)}`);
+  for (const p of d.properties || []) for (const ph of p.photos || []) add(`crm-files/photos/${p.id}/${ph.id}`, `property-photos/${slug(p.label || p.address) || p.id}/${ph.id}.jpg`);
+  for (const p of d.proposals || []) {
+    const name = `proposals/${slug(p.number)}-${p.id}`;
+    for (const v of p.versions || []) if (v.pdfKey) add(v.pdfKey, `${name}/v${v.n}-final.pdf`);
+    if (p.signature?.signedKey) add(p.signature.signedKey, `${name}/signed.pdf`);
+    if (p.signature?.certKey) add(p.signature.certKey, `${name}/certificate.pdf`);
+  }
+  for (const a of d.agreements || []) {
+    if (a.signedKey) add(a.signedKey, `agreements/${a.id}/signed.pdf`);
+    if (a.certKey) add(a.certKey, `agreements/${a.id}/certificate.pdf`);
+  }
+  const addr = Object.fromEntries(properties.map((p) => [p.id, slug(p.address) || p.id]));
+  for (const v of visits) for (const ph of v.photos || []) add(`photos/${v.propertyId}/${ph.id}`, `visit-photos/${addr[v.propertyId] || v.propertyId}/${v.date || ''}-${ph.id}.jpg`);
+  return out;
+}
+
 class HttpError extends Error {
   constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; }
 }
@@ -1038,6 +1061,32 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
     ['GET', '/api/crm/backup', async () => {
       const d = await db.read();
       return new Response(JSON.stringify(d, null, 1), { headers: { 'content-type': 'application/json', 'content-disposition': `attachment; filename="curb-appeal-crm-backup-${today()}.json"`, 'cache-control': 'no-store' } });
+    }],
+    // Full backup, put together in the browser as one .zip: the manifest has
+    // every record (admin data plus the customer portal's properties, visits
+    // and accounts) and the list of stored files to fetch one at a time, so no
+    // single response gets large. Passwords, sign-in secrets and keys are left out.
+    ['GET', '/api/crm/backup/manifest', async () => {
+      const d = await db.read();
+      const getAll = async (prefix) => (await Promise.all((await store.list(prefix)).map((k) => store.get(k)))).filter(Boolean);
+      const properties = await getAll('properties/');
+      const visits = (await Promise.all(properties.map((p) => getAll(`visits/${p.id}/`)))).flat();
+      const users = (await getAll('users/')).map(({ id, email, name, phone, createdAt }) => ({ id, email, name, phone, createdAt }));
+      const config = Object.fromEntries(await Promise.all(['pricing', 'agreement', 'reviews'].map(async (k) => [k, await store.get(`config/${k}`)])));
+      const files = backupFiles(d, properties, visits);
+      return json({ createdAt: nowIso(), lastBackupAt: (await store.get('config/backup'))?.lastAt || null, crm: d, site: { properties, visits, users, config }, files });
+    }],
+    ['GET', '/api/crm/backup/file', async (req, url) => {
+      const key = url.searchParams.get('key') || '';
+      if (!/^(crm-files|photos)\/[A-Za-z0-9_\-/]+$/.test(key) || key.includes('//')) bad('Not found.', 404);
+      const f = await store.getBlob(key);
+      if (!f) bad('Not found.', 404);
+      return new Response(f.data, { headers: { 'content-type': f.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+    }],
+    ['POST', '/api/crm/backup/done', async () => {
+      const lastAt = nowIso();
+      await store.set('config/backup', { lastAt });
+      return json({ lastAt });
     }],
 
     // ----- owner security -----

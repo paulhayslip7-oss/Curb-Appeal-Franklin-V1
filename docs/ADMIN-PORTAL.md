@@ -154,3 +154,10 @@ Finalized quotes have **Export PDF** in the Quotes & Proposals list and builder;
 - **Map of prospects and customers:** not built yet. Properties already carry markets, neighborhoods and map links.
 - **Route and visit scheduling for commercial accounts:** agreements have a schedule note. Visit reports with photos are in the residential console today and could be brought into the new portal.
 - **Database:** one transactional JSON document is right for this size. Move to PostgreSQL if the business grows to many thousands of records or more users.
+
+## Backups
+
+*Settings → Import & export → Download full backup* saves one `.zip` to your computer: `data/admin.json` (everything in the admin portal), `data/customer-portal.json` (customer portal properties, visit logs and accounts, without passwords), CSV copies, and every stored file (receipts, proposal and signed PDFs, property and visit photos). The browser fetches the files one at a time and zips them, so no single download hits Netlify's size limit. Passwords, sign-in secrets and keys are never included. The page shows when the last full backup was taken.
+
+Save the zip into a folder synced by Google Drive for desktop to keep a copy on your computer and in Drive. The daily automatic copies (`crm/backups/…`) live in the same Netlify Blobs store as the data, so they protect against mistakes, not against losing the account.
+

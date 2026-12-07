@@ -4,6 +4,7 @@
 import { $, $$, esc, icon, api, toast, modal, fieldsHtml, readFields, fmtDate, download, confirmBox } from '../ui.js';
 import { S, load, loadIntegrations } from '../state.js';
 import { reload } from '../forms.js';
+import { makeZip } from '../zip.js';
 
 const TABS = [['business', 'Business'], ['proposals', 'Proposal defaults'], ['pipeline', 'Pipeline stages'], ['areas', 'Markets & neighborhoods'], ['integrations', 'Integrations'], ['security', 'Security'], ['data', 'Import & export'], ['email', 'Email log'], ['audit', 'Audit log']];
 let tab = 'business';
@@ -168,15 +169,31 @@ function security(box) {
 
 function data(box) {
   box.innerHTML = `<div class="dash" style="margin-top:0">
-    <div class="panel c6"><div class="hd"><h2>Export</h2></div><div class="bd row">${['companies', 'contacts', 'properties', 'deals'].map((k) => `<button class="btn" data-exp="${k}">${icon('pdf')}${k[0].toUpperCase() + k.slice(1)} CSV</button>`).join('')}<button class="btn" data-backup>Full backup (JSON)</button></div>
-      <div class="bd small muted" style="padding-top:0">A full backup is also saved automatically each day you make changes.</div></div>
+    <div class="panel c12"><div class="hd"><h2>Back up to your computer</h2></div><div class="bd stack small">
+      <div>One .zip with everything: clients, quotes, expenses and every receipt, photo and signed PDF, plus spreadsheet (CSV) copies you can open in Excel or Google Sheets. Passwords and sign-in secrets are left out.</div>
+      <div class="muted">Save it to a folder that Google Drive syncs and you have a copy on your computer and in Drive. Once a month is plenty.</div>
+      <div class="row"><button class="btn primary" data-fullzip>Download full backup</button><span class="muted" id="bk-status">Checking last backup…</span></div></div></div>
+    <div class="panel c6"><div class="hd"><h2>Export</h2></div><div class="bd row">${['companies', 'contacts', 'properties', 'deals'].map((k) => `<button class="btn" data-exp="${k}">${icon('pdf')}${k[0].toUpperCase() + k.slice(1)} CSV</button>`).join('')}<button class="btn" data-backup>Admin data only (JSON)</button></div>
+      <div class="bd small muted" style="padding-top:0">The site also keeps a daily copy of the admin data, but inside the same Netlify account, so download a full backup too.</div></div>
     <div class="panel c6"><div class="hd"><h2>Import prospects from CSV</h2></div><div class="bd stack small">
       <div class="muted">Columns recognized: company, first_name, last_name (or name), email, phone, title, address, city, state, zip, neighborhood, classification, source, notes, tags. Duplicates (same email, phone, company or address) are skipped unless you choose otherwise.</div>
       <input class="in" type="file" accept=".csv,text/csv" id="csvfile" style="padding-top:5px"><button class="btn" data-preview>Preview import</button><div id="imp"></div></div></div>
   </div>`;
   let csv = '';
+  const status = $('#bk-status', box);
+  const ago = (iso) => {
+    if (!iso) return 'No full backup downloaded yet.';
+    const days = Math.floor((Date.now() - new Date(iso)) / 864e5);
+    return `Last full backup: ${fmtDate(iso.slice(0, 10))}${days >= 1 ? ` (${days} day${days === 1 ? '' : 's'} ago)` : ''}.`;
+  };
+  api('GET', '/api/crm/backup/manifest').then((m) => { status.textContent = ago(m.lastBackupAt); }).catch(() => { status.textContent = ''; });
   box.addEventListener('click', async (e) => {
     try {
+      const zb = e.target.closest('[data-fullzip]');
+      if (zb) {
+        zb.disabled = true;
+        try { status.textContent = ago((await fullBackup((t) => { status.textContent = t; })).lastAt); toast('Backup downloaded'); } finally { zb.disabled = false; }
+      }
       const x = e.target.closest('[data-exp]');
       if (x) await download(`/api/crm/export/${x.dataset.exp}.csv`, `${x.dataset.exp}.csv`);
       if (e.target.closest('[data-backup]')) await download('/api/crm/backup', 'backup.json');
@@ -213,4 +230,47 @@ function email(box) {
 
 function audit(box) {
   box.innerHTML = `<div class="panel"><div class="hd"><h2>Audit log</h2><div class="tools small muted">Most recent 400 changes</div></div><div class="tbl-wrap"><table class="t"><thead><tr><th>When</th><th>Action</th><th>Record</th><th>Detail</th></tr></thead><tbody>${[...S.data.audit].reverse().map((a) => `<tr><td class="small nowrap">${esc(fmtDate(a.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${esc(a.action)}</td><td class="small">${esc(a.entity)}</td><td class="small muted">${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+// Builds the full backup in the browser: records, CSVs, then every stored file
+// one at a time (so no single download is large), zipped and saved.
+async function fullBackup(progress) {
+  progress('Gathering records…');
+  const m = await api('GET', '/api/crm/backup/manifest');
+  const day = m.createdAt.slice(0, 10);
+  const root = `curb-appeal-backup-${day}`;
+  const files = [
+    { path: `${root}/README.txt`, data: [
+      `Curb Appeal full backup, made ${new Date(m.createdAt).toLocaleString()}.`, '',
+      'data/admin.json           everything in the admin portal (clients, deals, proposals, expenses, settings)',
+      'data/customer-portal.json customer portal properties, visit logs, accounts (no passwords) and site settings',
+      'spreadsheets/             CSV copies you can open in Excel or Google Sheets',
+      'receipts/, proposals/, agreements/, property-photos/, visit-photos/  the stored files', '',
+      'Keep this somewhere private: it has client names, addresses and phone numbers.',
+    ].join('\n') },
+    { path: `${root}/data/admin.json`, data: JSON.stringify(m.crm, null, 1) },
+    { path: `${root}/data/customer-portal.json`, data: JSON.stringify(m.site, null, 1) },
+  ];
+  for (const k of ['companies', 'contacts', 'properties', 'deals', 'expenses']) {
+    const res = await api('GET', `/api/crm/export/${k}.csv`, undefined, { raw: true });
+    files.push({ path: `${root}/spreadsheets/${k}.csv`, data: new Uint8Array(await res.arrayBuffer()) });
+  }
+  const ext = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  const missing = [];
+  for (const [i, f] of m.files.entries()) {
+    progress(`Downloading files ${i + 1} of ${m.files.length}…`);
+    try {
+      const res = await api('GET', `/api/crm/backup/file?key=${encodeURIComponent(f.key)}`, undefined, { raw: true });
+      const type = (res.headers.get('content-type') || '').split(';')[0];
+      files.push({ path: `${root}/${f.path.replace(/\.[a-z]+$/, `.${ext[type] || f.path.split('.').pop()}`)}`, data: new Uint8Array(await res.arrayBuffer()) });
+    } catch { missing.push(f.path); }
+  }
+  if (missing.length) files.push({ path: `${root}/MISSING-FILES.txt`, data: `These files could not be downloaded:\n${missing.join('\n')}\n` });
+  progress('Saving…');
+  const url = URL.createObjectURL(makeZip(files));
+  const a = document.createElement('a');
+  a.href = url; a.download = `${root}.zip`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return api('POST', '/api/crm/backup/done');
 }
