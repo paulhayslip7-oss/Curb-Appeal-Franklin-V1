@@ -271,18 +271,20 @@ const DW = 4.25 * IN; const DH = 11 * IN;
 const HOLE_R = 0.625 * IN; const HOLE_CY = DH - 1.125 * IN;
 
 const QUOTE_LINES = [
-  ['Mowing, edging & blowing', 'weekly, Mar–Nov', 'visit'],
-  ['Bed weeding & shrub trimming', 'monthly', 'month'],
-  ['Mulch, installed', 'once a year', 'year'],
-  ['Leaf cleanup', 'Oct–Dec', 'visit'],
+  ['Mowing, edging & blowing', 'weekly, Mar–Nov, or as needed', 'visit'],
+  ['Bed weeding & shrub trimming', 'monthly, or as needed', 'month'],
+  ['Mulch, installed', 'twice a year, spring & fall', 'application'],
+  ['Leaf cleanup', 'Oct–Dec', 'month'],
   ['Aeration & overseeding', 'every fall', 'year'],
 ];
 const PLAN_POINTS = [
   'Everything in Option A, all year',
-  'Someone at your property every week (every other week in winter)',
-  'A photo report after every visit',
-  'Problems spotted early; Paul texts you first',
-  'Faucets winterized, porch wiped down',
+  'Materials included: mulch and seed',
+  'Eyes on your property every week, all year',
+  'Hard surfaces blown off and porch wiped down',
+  'Storm cleanup',
+  'Exterior faucets winterized',
+  'A photo report and a text from Paul after every visit',
 ];
 
 async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) {
@@ -318,10 +320,10 @@ async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) 
   // Option A
   y -= 30;
   p.t('Option A', 22, y, { f: font.serif_semibold, size: 15, color: C.dark });
-  p.t('Book services one at a time', DW - 22, y + 1, { size: 7.8, color: C.muted, align: 'right' });
+  p.t('One at a time · materials not incl.', DW - 22, y + 1, { size: 7.6, color: C.muted, align: 'right' });
   y -= 8;
   p.rect(22, y, DW - 44, 0.8, C.dark);
-  const priceX = DW - 22 - 82;
+  const priceX = DW - 22 - 98;
   QUOTE_LINES.forEach(([name, when, per], i) => {
     y -= 22;
     p.t(name, 22, y + 3, { f: font.sans_semibold, size: 8.2, color: C.ink });
@@ -342,15 +344,15 @@ async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) 
   const bandH = 64;
   const boxTop = y - 36; const boxBot = bandH + 12;
   p.rect(14, boxBot, DW - 28, boxTop - boxBot, C.green);
-  let by = boxTop - 28;
+  let by = boxTop - 26;
   p.t('Option B', 28, by, { f: font.serif_semibold, size: 18, color: C.cream });
   p.t('YEAR-ROUND CARE', DW - 28, by + 2, { f: font.sans_semibold, size: 6.4, color: C.goldLight, spacing: 1, align: 'right' });
-  by -= 24;
+  by -= 20;
   for (const pt of PLAN_POINTS) {
-    const lines = p.wrap(pt, font.sans, 8.6, DW - 76);
-    page.drawCircle({ x: ox + 32, y: oy + by + 2.8, size: 1.7, color: C.goldLight });
-    for (const l of lines) { p.t(l, 40, by, { size: 8.6, color: C.cream }); by -= 12; }
-    by -= 5;
+    const lines = p.wrap(pt, font.sans, 8.2, DW - 76);
+    page.drawCircle({ x: ox + 32, y: oy + by + 2.7, size: 1.6, color: C.goldLight });
+    for (const l of lines) { p.t(l, 40, by, { size: 8.2, color: C.cream }); by -= 11; }
+    by -= 3.5;
   }
   // price sits on the bottom of the box
   const py = boxBot + 36;
