@@ -12,7 +12,7 @@ fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mk-'));
 const business = { owner: 'Paul Hayslip', email: 'paul@curbappealfranklin.com', website: 'https://curbappealfranklin.com', phone: '(615) 945-1614' };
 const jobs = [];
-for (const c of ['franklin', 'brentwood', 'general']) jobs.push([`flyer-${c}`, 'flyer', { campaign: c }, 140, [5.5, 8.5]], [`door-hanger-${c}`, 'door-hanger', { campaign: c, guides: true }, 120, [4.25, 11]], [`door-hanger-home-${c}`, 'door-hanger-home', { campaign: c, guides: true }, 120, [4.25, 11]]);
+for (const c of ['franklin', 'brentwood', 'general']) jobs.push([`flyer-${c}`, 'flyer', { campaign: c }, 140, [5.5, 8.5]], [`door-hanger-${c}`, 'door-hanger', { campaign: c, guides: true }, 120, [4.25, 11]], [`door-hanger-home-${c}`, 'door-hanger-home', { campaign: c }, 120, [4.25, 11]]);
 jobs.push(['business-card', 'business-card', {}, 220, [3.5, 2]]);
 for (const [name, item, opts, dpi, [w, h]] of jobs) {
   const pdf = path.join(tmp, `${name}.pdf`);
