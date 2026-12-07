@@ -453,7 +453,7 @@ export async function renderDoorHanger({ campaign = 'franklin', business, guides
 // `style` picks one of the layouts below (4 is the default).
 const CWD = 3.5 * IN; const CHT = 2 * IN;
 const CARD_SERVICES = ['Lawn care', 'Mulch & shrubs', 'Aeration & seeding', 'Leaf removal'];
-const CARD_SLOGAN = 'The most communicative, dependable lawn care around.';
+const CARD_SLOGAN = 'The nicest lawn without thinking about it.';
 export const CARD_STYLES = {
   1: 'Cream front, two-column back',
   2: 'Green front, centered back',
@@ -508,10 +508,14 @@ async function drawCardBack(ctx, page, ox, oy, b, { business, style = 4 }) {
     p.t('Owner', 20, CHT - 47, { size: 7.4, color: C.gold });
     let y = CHT - 32;
     [[phone, font.sans_semibold, 9], [email, font.sans, 7.2], [web, font.sans, 7.2]].filter((r) => r[0]).forEach(([v, f, size]) => { p.t(v, CWD - 20, y, { f, size, color: C.ink, align: 'right' }); y -= 13; });
-    p.t(CARD_SLOGAN, 20, 64, { f: font.serif_italic, size: 9.4, color: C.green });
+    p.t(CARD_SLOGAN, 20, 60, { f: font.sans_semibold, size: 8.2, color: C.green });
     // services: a 2 x 2 grid in a green band
     const bandH = 46;
     p.rect(-b, -b, CWD + 2 * b, bandH + b, C.green);
+    // the dog pops up from behind the band, paws over its edge
+    const dog = await ctx.brand('berner');
+    const dh = 36; const dw = dh * dog.width / dog.height;
+    page.drawImage(dog, { x: ox + CWD - 20 - dw, y: oy + bandH - dh * (20 / 180), width: dw, height: dh });
     const colX = [20, CWD / 2 + 8];
     CARD_SERVICES.forEach((sv, i) => {
       const x = colX[i % 2]; const y = i < 2 ? 27 : 12;

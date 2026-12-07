@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" width="220" height="180">
+  <g stroke="#0e2216" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ears -->
+    <path d="M58 58 C34 62 22 96 30 126 C36 140 54 136 62 120 C70 100 72 78 68 62 Z" fill="#1a1a1a"/>
+    <path d="M162 58 C186 62 198 96 190 126 C184 140 166 136 158 120 C150 100 148 78 152 62 Z" fill="#1a1a1a"/>
+    <!-- head -->
+    <path d="M110 22 C150 22 172 48 172 88 C172 128 146 156 110 156 C74 156 48 128 48 88 C48 48 70 22 110 22 Z" fill="#1a1a1a"/>
+  </g>
+  <!-- white blaze and muzzle -->
+  <path d="M104 30 C108 28 112 28 116 30 L121 92 C140 98 150 114 148 130 C144 150 128 158 110 158 C92 158 76 150 72 130 C70 114 80 98 99 92 Z" fill="#f6f3ec"/>
+  <!-- rust cheeks -->
+  <path d="M74 112 C68 98 78 88 92 94 C86 104 82 114 80 128 Z" fill="#b5652b"/>
+  <path d="M146 112 C152 98 142 88 128 94 C134 104 138 114 140 128 Z" fill="#b5652b"/>
+  <!-- rust eyebrows -->
+  <ellipse cx="86" cy="66" rx="8" ry="5" fill="#b5652b"/>
+  <ellipse cx="134" cy="66" rx="8" ry="5" fill="#b5652b"/>
+  <!-- eyes -->
+  <circle cx="88" cy="84" r="7" fill="#3a2414"/><circle cx="90.5" cy="81.5" r="2.4" fill="#fff"/>
+  <circle cx="132" cy="84" r="7" fill="#3a2414"/><circle cx="134.5" cy="81.5" r="2.4" fill="#fff"/>
+  <!-- nose and mouth -->
+  <path d="M100 108 C100 101 120 101 120 108 C120 115 113 119 110 119 C107 119 100 115 100 108 Z" fill="#1a1a1a"/>
+  <path d="M110 119 L110 126 M110 126 C104 133 96 132 93 127 M110 126 C116 133 124 132 127 127" fill="none" stroke="#0e2216" stroke-width="3" stroke-linecap="round"/>
+  <path d="M104 130 C104 142 116 142 116 130 Z" fill="#e58c8c" stroke="#0e2216" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- head outline on top for a clean edge -->
+  <path d="M110 22 C150 22 172 48 172 88 C172 128 146 156 110 156 C74 156 48 128 48 88 C48 48 70 22 110 22 Z" fill="none" stroke="#0e2216" stroke-width="4"/>
+  <!-- paws over the edge -->
+  <g stroke="#0e2216" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M34 152 C34 140 46 134 58 134 C72 134 82 140 82 152 L82 166 C82 174 76 178 58 178 C40 178 34 174 34 166 Z" fill="#f6f3ec"/>
+    <path d="M138 152 C138 140 148 134 162 134 C174 134 186 140 186 152 L186 166 C186 174 180 178 162 178 C144 178 138 174 138 166 Z" fill="#f6f3ec"/>
+    <path d="M50 166 L50 176 M66 166 L66 176 M154 166 L154 176 M170 166 L170 176" fill="none" stroke-width="3"/>
+  </g>
+</svg>
