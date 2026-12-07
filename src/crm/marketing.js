@@ -453,7 +453,7 @@ export async function renderDoorHanger({ campaign = 'franklin', business, guides
 // `style` picks one of the layouts below (4 is the default).
 const CWD = 3.5 * IN; const CHT = 2 * IN;
 const CARD_SERVICES = ['Lawn care', 'Mulch & shrubs', 'Aeration & seeding', 'Leaf removal'];
-const CARD_SLOGAN = 'The nicest lawn without thinking about it.';
+const CARD_SLOGAN = 'Reliable and dependable lawn care';
 export const CARD_STYLES = {
   1: 'Cream front, two-column back',
   2: 'Green front, centered back',
