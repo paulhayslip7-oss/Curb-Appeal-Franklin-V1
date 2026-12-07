@@ -14,8 +14,8 @@ const ITEMS = [
     shop: '5.5 × 8.5 in, 100 lb gloss or matte text, full color one side.' },
   { id: 'door-hanger', title: 'Door hanger: missed them', size: '4.25 × 11 in · 2-sided', campaign: true, guides: true,
     shop: '4.25 × 11 in, 14 pt cardstock, full color both sides, standard 1.25 in hole and slit die-cut.' },
-  { id: 'door-hanger-home', title: 'Quote card: hand it over', size: '4.25 × 11 in · 2-sided · no hole', campaign: true,
-    shop: '4.25 × 11 in rack card, 14–16 pt matte or uncoated cardstock (writable), full color both sides, no die-cut.' },
+  { id: 'door-hanger-home', title: 'Quote card: hand it over', size: '4 × 9 in rack card · 2-sided', campaign: true,
+    shop: '4 × 9 in rack card, 14–16 pt matte or uncoated cardstock (writable), full color both sides.' },
   { id: 'business-card', title: 'Business cards', size: '3.5 × 2 in · 2-sided', campaign: false, sheet: 'Home print: 10 per sheet on Avery 8371-style perforated card stock, double-sided.',
     shop: '3.5 × 2 in, 16 pt matte cardstock, full color both sides.' },
 ];

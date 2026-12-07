@@ -97,7 +97,7 @@ Tap the green microphone button (bottom right on every screen, or *Create → Vo
 
 ## Marketing collateral
 
-*Marketing* in the portal makes print-ready PDFs on demand: a half-page flyer (5.5 × 8.5 in), a two-sided door hanger (4.25 × 11 in) and two-sided business cards (3.5 × 2 in). Pick a campaign (Franklin neighbors, Brentwood, General) and an optional offer line. Phone, email and website come from *Settings → Business*.
+*Marketing* in the portal makes print-ready PDFs on demand: a half-page flyer (5.5 × 8.5 in), a two-sided door hanger (4.25 × 11 in), a two-sided quote card to hand over in person (4 × 9 in rack card) and two-sided business cards (3.5 × 2 in). Pick a campaign (Franklin neighbors, Brentwood, General) and an optional offer line. Phone, email and website come from *Settings → Business*.
 
 - **Print shop PDF**: final size plus 0.125 in bleed (trim and bleed boxes set), for Vistaprint, Staples or a local printer. Order door hangers as the printer's standard door hanger product so the hole and slit match.
 - **Home print sheet**: flyers 2 per letter sheet; cards 10 per sheet on Avery 8371-style stock (backs mirrored for double-sided printing).

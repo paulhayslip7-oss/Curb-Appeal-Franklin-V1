@@ -69,7 +69,7 @@ const SEASONS = [
 export const ITEMS = {
   flyer: { label: 'Half-page flyer', size: '5.5 × 8.5 in', formats: ['shop', 'sheet'] },
   'door-hanger': { label: 'Door hanger (missed them)', size: '4.25 × 11 in, 2-sided', formats: ['shop'] },
-  'door-hanger-home': { label: 'Quote card (hand it over)', size: '4.25 × 11 in, 2-sided, no hole', formats: ['shop'] },
+  'door-hanger-home': { label: 'Quote card (hand it over)', size: '4 × 9 in rack card, 2-sided', formats: ['shop'] },
   'business-card': { label: 'Business cards', size: '3.5 × 2 in, 2-sided', formats: ['shop', 'sheet'] },
 };
 
@@ -268,6 +268,8 @@ export async function renderFlyer({ campaign = 'franklin', format = 'shop', offe
 // year-round plan (Option B), and hangs it. Blanks are left for the pen; pass
 // `quote` to print the numbers instead (used for the filled-in preview).
 const DW = 4.25 * IN; const DH = 11 * IN;
+// The hand-it-over quote card is a 4 x 9 in rack card (what most shops stock).
+const CW = 4 * IN; const CH = 9 * IN;
 const HOLE_R = 0.625 * IN; const HOLE_CY = DH - 1.125 * IN;
 
 const QUOTE_LINES = [
@@ -289,6 +291,8 @@ const PLAN_POINTS = [
 
 async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) {
   const { font } = ctx;
+  const DW = home ? CW : 4.25 * IN; const DH = home ? CH : 11 * IN;
+  const k = home ? 0.82 : 1; // vertical rhythm: the card is shorter
   const p = pen(page, font, ox, oy);
   const phone = clean(business.phone || '(615) 945-1614');
   const ink = rgb(0.12, 0.2, 0.52); // pen blue, for the filled-in preview
@@ -298,42 +302,41 @@ async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) 
   p.rect(-b, -b, DW + 2 * b, DH + 2 * b, C.paper);
   // top band with the logo. On the door hanger the logo sits below the
   // die-cut hole (hole bottom is 1.75 in from the top); the hand-it-over card
-  // has no hole, so its band is shorter and the rows get the extra room.
-  const topH = home ? 140 : 210;
-  const sp = home ? 1 : 0; // extra spacing on the card
+  // has no hole, so its band is short.
+  const topH = home ? 88 : 210;
   p.rect(-b, DH - topH, DW + 2 * b, topH + b, C.dark);
-  const lw = 172; const logo = await ctx.brand('logoReversed');
+  const lw = home ? 140 : 172; const logo = await ctx.brand('logoReversed');
   const lh = lw * logo.height / logo.width;
   page.drawImage(logo, { x: ox + (DW - lw) / 2, y: oy + (home ? DH - topH / 2 - lh / 2 : HOLE_CY - HOLE_R - 10 - lh), width: lw, height: lh });
 
   // heading and who/where
-  let y = DH - topH - 32;
-  p.t(home ? 'Great to meet you.' : 'Sorry we missed you.', 22, y, { f: font.serif_semibold, size: 21, color: C.dark });
-  y -= 15;
+  let y = DH - topH - 32 * k;
+  p.t(home ? 'Great to meet you.' : 'Sorry we missed you.', 22, y, { f: font.serif_semibold, size: home ? 19 : 21, color: C.dark });
+  y -= 14;
   p.t(home ? 'Here is the quote we talked about. Take your time.' : 'Here is a quote for your yard. No need to be home.', 22, y, { size: 8.4, color: C.muted });
-  y -= 24 + 8 * sp;
+  y -= 24 * k;
   p.t('For', 22, y, { size: 8, color: C.muted }); blank(42, y, DW - 64);
   if (quote?.address) hand(quote.address, 46, y + 1, 11);
-  y -= 20;
+  y -= 20 * k;
   p.t('Date', 22, y, { size: 8, color: C.muted }); blank(46, y, 90);
   if (quote?.date) hand(quote.date, 50, y + 1, 11);
   p.t('Quoted by Paul Hayslip', DW - 22, y, { size: 8, color: C.muted, align: 'right' });
 
   // Option A
-  y -= 30 + 8 * sp;
+  y -= 30 * k;
   p.t('Option A', 22, y, { f: font.serif_semibold, size: 15, color: C.dark });
   p.t('One at a time · materials not incl.', DW - 22, y + 1, { size: 7.6, color: C.muted, align: 'right' });
   y -= 8;
   p.rect(22, y, DW - 44, 0.8, C.dark);
   const priceX = DW - 22 - 98;
   QUOTE_LINES.forEach(([name, when, per], i) => {
-    y -= 22 + 6 * sp;
+    y -= 22;
     p.t(name, 22, y + 3, { f: font.sans_semibold, size: 8.2, color: C.ink });
     p.t(when, 22, y - 7, { size: 6.8, color: C.muted });
     p.t('$', priceX, y, { size: 8.6, color: C.ink }); blank(priceX + 7, y, 42);
     p.t(`/ ${per}`, DW - 22, y, { size: 7, color: C.muted, align: 'right' });
     if (quote?.lines?.[i] != null) hand(String(quote.lines[i]), priceX + 28, y + 1, 12.5, 'center');
-    if (i < QUOTE_LINES.length - 1) p.rect(22, y - 12 - 3 * sp, DW - 44, 0.4, C.line);
+    if (i < QUOTE_LINES.length - 1) p.rect(22, y - 12, DW - 44, 0.4, C.line);
   });
   y -= 26;
   p.rect(22, y + 12, DW - 44, 0.8, C.dark);
@@ -343,21 +346,21 @@ async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) 
   if (quote?.aYear) hand(quote.aYear, priceX + 28, y - 1, 12.5, 'center');
 
   // Option B: the one we want them to pick
-  const bandH = 64;
-  const boxTop = y - 36; const boxBot = bandH + 12;
+  const bandH = home ? 56 : 64;
+  const boxTop = y - 36 * k; const boxBot = bandH + 12;
   p.rect(14, boxBot, DW - 28, boxTop - boxBot, C.green);
-  let by = boxTop - 26;
+  let by = boxTop - 26 * k;
   p.t('Option B', 28, by, { f: font.serif_semibold, size: 18, color: C.cream });
   p.t('YEAR-ROUND CARE', DW - 28, by + 2, { f: font.sans_semibold, size: 6.4, color: C.goldLight, spacing: 1, align: 'right' });
-  by -= 20;
+  by -= 20 * k;
   for (const pt of PLAN_POINTS) {
     const lines = p.wrap(pt, font.sans, 8.2, DW - 76);
     page.drawCircle({ x: ox + 32, y: oy + by + 2.7, size: 1.6, color: C.goldLight });
     for (const l of lines) { p.t(l, 40, by, { size: 8.2, color: C.cream }); by -= 11; }
-    by -= 3.5;
+    by -= home ? 2.5 : 3.5;
   }
   // price sits on the bottom of the box
-  const py = boxBot + 36;
+  const py = boxBot + (home ? 32 : 36);
   p.rect(28, py + 30, DW - 56, 0.5, C.mid);
   p.t('$', 28, py, { f: font.serif_semibold, size: 20, color: C.cream });
   blank(44, py, 92, C.cream);
@@ -377,28 +380,28 @@ async function drawHangerFront(ctx, page, ox, oy, b, { business, quote, home }) 
   page.drawImage(dog, { x: ox + DW - 34 - dgw, y: oy + boxTop - dgh * 0.3, width: dgw, height: dgh });
 
   // accept
-  p.t('To say yes, text "B" or "A" to', DW / 2, 44, { size: 8, color: C.muted, align: 'center' });
-  p.t(`Paul ${phone}`, DW / 2, 24, { f: font.serif_semibold, size: 17, color: C.dark, align: 'center' });
+  p.t('To say yes, text "B" or "A" to', DW / 2, home ? 38 : 44, { size: 8, color: C.muted, align: 'center' });
+  p.t(`Paul ${phone}`, DW / 2, home ? 19 : 24, { f: font.serif_semibold, size: home ? 16 : 17, color: C.dark, align: 'center' });
 }
 
 async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business, home = false }) {
   const { font } = ctx;
+  const DW = home ? CW : 4.25 * IN; const DH = home ? CH : 11 * IN;
   const cp = CAMPAIGNS[campaign];
   const p = pen(page, font, ox, oy);
   const phone = clean(business.phone || '(615) 945-1614');
   p.rect(-b, -b, DW + 2 * b, DH + 2 * b, C.cream);
   // door hanger: keep the hole clear, logo under it. Card: logo at the top.
-  const sp = home ? 1 : 0;
-  const lw = 150; const logo = await ctx.brand('logoFull');
+  const lw = home ? 128 : 150; const logo = await ctx.brand('logoFull');
   const lh = lw * logo.height / logo.width;
-  const logoY = home ? DH - 34 - lh : HOLE_CY - HOLE_R - 22 - lh;
+  const logoY = home ? DH - 26 - lh : HOLE_CY - HOLE_R - 22 - lh;
   page.drawImage(logo, { x: ox + (DW - lw) / 2, y: oy + logoY, width: lw, height: lh });
-  let y = logoY - 34 - 6 * sp;
+  let y = logoY - (home ? 30 : 34);
   p.t('Why most neighbors pick B', 22, y, { f: font.serif_semibold, size: 17, color: C.dark });
   y -= 16;
   y = p.para('Option A gets the jobs done. Option B means someone is looking after the outside of your home every week, all year, for less than the jobs cost on their own.', 22, y, DW - 44, { size: 8.4, lead: 12, color: C.ink });
   y = p.para('Easter brunch, Fourth of July, Thanksgiving, family in town on short notice: the yard is already guest-ready, so you never have to think about it.', 22, y - 6, DW - 44, { size: 8.4, lead: 12, color: C.ink });
-  y -= 20 + 8 * sp;
+  y -= 20;
   const year = [
     ['Spring', 'Cleanup, fresh mulch, first mow and crisp edges.'],
     ['Summer', 'Weekly mowing, clean beds, shrubs kept in shape.'],
@@ -409,19 +412,19 @@ async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business, home =
     p.rect(22, y + 11, DW - 44, 0.4, C.line);
     p.t(season, 22, y - 3, { f: font.serif_semibold, size: 11, color: C.green });
     p.para(what, 80, y - 2, DW - 102, { size: 8.2, lead: 10, color: C.ink });
-    y -= 30 + 15 * sp;
+    y -= home ? 26 : 30;
   }
   p.rect(22, y + 11, DW - 44, 0.4, C.line);
-  y -= 22 + 8 * sp;
+  y -= 22;
   p.t('How it works', 22, y, { f: font.serif_semibold, size: 13, color: C.dark });
   y -= 18;
   const steps = ['Text Paul "A" or "B".', 'We lock in your price and your day of the week.', 'Your first visit and first bill both arrive March 1, right as the grass wakes up. Nothing is due before then.'];
   steps.forEach((s, i) => {
     p.t(`${i + 1}`, 26, y, { f: font.serif_semibold, size: 11, color: C.gold });
-    y = p.para(s, 40, y, DW - 62, { size: 8.8, lead: 11, color: C.ink }) - 9 - 5 * sp;
+    y = p.para(s, 40, y, DW - 62, { size: 8.8, lead: 11, color: C.ink }) - 9;
   });
   // note from Paul
-  y -= 14 + 10 * sp;
+  y -= 14;
   const boxH = 92;
   p.rect(-b, y - boxH, DW + 2 * b, boxH, C.dark);
   if (cp.photo) {
@@ -449,9 +452,10 @@ async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business, home =
 export async function renderDoorHanger({ campaign = 'franklin', business, guides = false, quote = null, home = false }) {
   const ctx = await setup(`Curb Appeal Franklin ${home ? 'quote card' : 'door hanger'} (${CAMPAIGNS[campaign].label})`, business);
   ctx.family = await ctx.image('familyTall');
-  const front = addDesignPage(ctx.doc, DW, DH, BLEED);
+  const [W, H] = home ? [CW, CH] : [DW, DH];
+  const front = addDesignPage(ctx.doc, W, H, BLEED);
   await drawHangerFront(ctx, front, BLEED, BLEED, BLEED, { business, quote, home });
-  const back = addDesignPage(ctx.doc, DW, DH, BLEED);
+  const back = addDesignPage(ctx.doc, W, H, BLEED);
   await drawHangerBack(ctx, back, BLEED, BLEED, BLEED, { campaign, business, home });
   if (guides && !home) {
     // Preview only: the hole and slit the print shop die-cuts, shown as cut out.
