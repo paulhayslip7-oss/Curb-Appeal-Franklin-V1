@@ -393,10 +393,11 @@ async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business, home =
   const lh = lw * logo.height / logo.width;
   const logoY = home ? DH - 34 - lh : HOLE_CY - HOLE_R - 22 - lh;
   page.drawImage(logo, { x: ox + (DW - lw) / 2, y: oy + logoY, width: lw, height: lh });
-  let y = logoY - 40;
+  let y = logoY - 34 - 6 * sp;
   p.t('Why most neighbors pick B', 22, y, { f: font.serif_semibold, size: 17, color: C.dark });
   y -= 16;
   y = p.para('Option A gets the jobs done. Option B means someone is looking after the outside of your home every week, all year, for less than the jobs cost on their own.', 22, y, DW - 44, { size: 8.4, lead: 12, color: C.ink });
+  y = p.para('Easter brunch, Fourth of July, Thanksgiving, family in town on short notice: the yard is already guest-ready, so you never have to think about it.', 22, y - 6, DW - 44, { size: 8.4, lead: 12, color: C.ink });
   y -= 20 + 8 * sp;
   const year = [
     ['Spring', 'Cleanup, fresh mulch, first mow and crisp edges.'],
@@ -408,7 +409,7 @@ async function drawHangerBack(ctx, page, ox, oy, b, { campaign, business, home =
     p.rect(22, y + 11, DW - 44, 0.4, C.line);
     p.t(season, 22, y - 3, { f: font.serif_semibold, size: 11, color: C.green });
     p.para(what, 80, y - 2, DW - 102, { size: 8.2, lead: 10, color: C.ink });
-    y -= 34 + 11 * sp;
+    y -= 30 + 15 * sp;
   }
   p.rect(22, y + 11, DW - 44, 0.4, C.line);
   y -= 22 + 8 * sp;
