@@ -23,12 +23,12 @@ const ITEMS = [
     note: 'Front: instant quote with a monthly blank for basic lawn servicing (weekly, March through November, weather permitting), or a monthly blank for Proactive Year-Round Care with its services listed. Back: your family photo and Franklin story, and how to reach you.',
     shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
   // Apparel art for Custom Ink: vector PDFs at print size, built by scripts/render-apparel.cjs.
-  { id: 'apparel-quarter-zip-chest', title: 'Apparel: quarter zip (left chest)', size: '3.75 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
-    ink: 'Upload to the quarter zip, left chest, embroidery. One thread colour: logo green (#1C4229; ask for the closest match, about PMS 3435 C). Best on white, stone, light grey or other light colours.' },
+  { id: 'apparel-quarter-zip-chest', title: 'Apparel: quarter zip (left chest)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
+    ink: 'Upload to the quarter zip, left chest, embroidery. The traditional logo with Franklin · Brentwood · Nashville; that line is small (letters about 0.11 in), so ask Custom Ink to check it stitches cleanly. One thread colour: logo green (#1C4229; ask for the closest match, about PMS 3435 C). Best on white, stone, light grey or other light colours.' },
   { id: 'apparel-hat-front', title: 'Apparel: hat (front)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
     ink: 'Upload to the hat front, embroidery. One thread colour: logo green (#1C4229). Fits a structured or unstructured cap front (about 4 × 1.6 in).' },
-  { id: 'apparel-sweatshirt-front', title: 'Apparel: sweatshirt front (left chest)', size: '3.5 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
-    ink: 'Upload to the sweatshirt front, left chest. One ink: logo green (#1C4229).' },
+  { id: 'apparel-sweatshirt-front', title: 'Apparel: sweatshirt front (left chest)', size: '3.75 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
+    ink: 'Upload to the sweatshirt front, left chest. The traditional logo with Franklin · Brentwood · Nashville. One ink: logo green (#1C4229).' },
   { id: 'apparel-sweatshirt-back', title: 'Apparel: sweatshirt back', size: '11 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
     ink: 'Upload to the sweatshirt back, full back (about 11 × 13 in), centred about 4 in below the collar. Four inks: logo green, black, rust and cream (the Bernese). Made for a light-coloured sweatshirt.' },
 ];

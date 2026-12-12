@@ -72,6 +72,18 @@ function lockup(widthIn, { tag = 'FRANKLIN, TN' } = {}) {
   return { svg: place(sc, 0, scriptBase) + place(tg, tx, tagBase) + rules, w: W, h: H, tagCapIn: (-tb.top) / IN };
 }
 
+/** The traditional logo: "Curb Appeal" script over FRANKLIN · BRENTWOOD · NASHVILLE, one colour, `width` inches wide. */
+function traditional(widthIn) {
+  const W = widthIn * IN; const tag = 'FRANKLIN · BRENTWOOD · NASHVILLE';
+  const probe = text('script', 'Curb Appeal', 100); const size = 100 * W / probe.width;
+  const sc = text('script', 'Curb Appeal', size); const sb = inkBox('script', 'Curb Appeal', size);
+  // As in the logo files: tracked caps, about 92% of the script's width, centred under it.
+  const tp = text('sans', tag, 100, { tracking: 0.18 }); const tsize = 100 * (W * 0.92) / tp.width;
+  const tg = text('sans', tag, tsize, { tracking: 0.18 }); const tb = inkBox('sans', tag, tsize);
+  const scriptBase = -sb.top; const tagBase = scriptBase + sb.bottom + W * 0.05 + (-tb.top);
+  return { svg: place(sc, 0, scriptBase) + place(tg, (W - tg.width) / 2, tagBase), w: W, h: tagBase + tb.bottom, tagCapIn: (-tb.top) / IN };
+}
+
 /** The Bernese mascot (brand/berner.svg) as inks: fur and lines black, markings rust, white cream. */
 function berner() {
   let s = fs.readFileSync(path.join(ROOT, 'brand', 'berner.svg'), 'utf8');
@@ -128,9 +140,9 @@ const svgDoc = (art, pad) => {
   await loadFonts();
   fs.mkdirSync(SRC, { recursive: true });
   const jobs = [
-    ['quarter-zip-chest', lockup(3.75)],
+    ['quarter-zip-chest', traditional(4)],
     ['hat-front', lockup(4)],
-    ['sweatshirt-front', lockup(3.5)],
+    ['sweatshirt-front', traditional(3.75)],
     ['sweatshirt-back', sweatshirtBack()],
   ];
   const browser = await chromium.launch();
