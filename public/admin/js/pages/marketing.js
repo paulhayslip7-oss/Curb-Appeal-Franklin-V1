@@ -54,7 +54,7 @@ export function render(el) {
             <a class="btn sm" href="/admin/marketing/${it.id}-vistaprint-front.png" download="Curb Appeal door hanger - Vistaprint FRONT.png">Vistaprint front</a>
             <a class="btn sm" href="/admin/marketing/${it.id}-vistaprint-back.png" download="Curb Appeal door hanger - Vistaprint BACK.png">Vistaprint back</a>
           </div>
-          <div class="muted"><strong>Vistaprint:</strong> choose Door Hangers, 3.5 × 8.5 in, then upload your own design: the front file for the front, the back file for the back. Each is 300 dpi with 1/16 in bleed (3.625 × 8.625 in).</div>` : ''}
+          <div class="muted"><strong>Vistaprint:</strong> choose Door Hangers, 3.5 × 8.5 in, then upload your own design: the front file for the front, the back file for the back. Each is 300 dpi at 3.75 × 8.75 in with 1/8 in bleed (Vistaprint shows it as 3.74 × 8.74), laid out for Vistaprint's keyhole die-cut, which has the slit on the left of the front.</div>` : ''}
           <div class="muted"><strong>Print shop:</strong> ${esc(it.shop)} Includes 0.125 in bleed.</div>
           ${it.sheet ? `<div class="muted">${esc(it.sheet)}</div>` : ''}
           ${it.guides ? '<div class="muted"><strong>Open</strong> shows the hole and slit as the printer will cut them. They are not in the print file.</div>' : ''}

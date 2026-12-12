@@ -18,11 +18,13 @@ body { margin: 0; background: #d8d4c8; font-family: var(--sans); color: var(--in
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
-/* Die-cut: 1.25 in hole centred 1.125 in from the top, with the slit to the corner. */
-.hole { position: absolute; left: calc(1.75in - 0.625in); top: calc(1.125in - 0.625in); width: 1.25in; height: 1.25in; border-radius: 50%; background: #d6d6d0; border: 1px solid #9c9a90; }
-.slit { position: absolute; inset: 0 0 auto 0; width: 3.5in; height: 1.2in; pointer-events: none; }
+/* Die-cut, matched to Vistaprint's 3.5 x 8.5 in door hanger: a 1 in hole centred
+   1.31 in from the top and 1.67 in from the left, with the slit running to the left
+   edge (mirrored on the back). Keep text and logos below 2.4 in from the top. */
+.hole { position: absolute; left: calc(1.67in - 0.5in); top: calc(1.31in - 0.5in); width: 1in; height: 1in; border-radius: 50%; background: #d6d6d0; border: 1px solid #9c9a90; }
+.slit { position: absolute; inset: 0 0 auto 0; width: 3.5in; height: 2in; pointer-events: none; }
 .slit line { stroke: #d6d6d0; stroke-width: 2.5; }
-
+.flip .hole { left: calc(1.83in - 0.5in); }
 .band { background: var(--dark); color: var(--cream); position: relative; flex: none; }
 .band.top { --top-h: 2.95in; height: var(--top-h); }
 .band.top .logo { position: absolute; left: 50%; bottom: 0.32in; width: 2.3in; transform: translateX(-50%); }
@@ -83,7 +85,7 @@ h3 { font-size: 17px; }
 /* Print-shop file: 0.125 in bleed on every side, no hole or slit (the printer's die cuts them).
    The render script adds class "print" to <html>. */
 .print { --bleed: 0.125in; }
-.print.vistaprint { --bleed: 0.0625in; }
+.print.vistaprint { --bleed: 0.125in; }
 .print body { background: none; }
 .print .sheets { display: block; padding: 0; }
 .print .sheet { width: calc(3.5in + 2 * var(--bleed)); height: calc(8.5in + 2 * var(--bleed)); padding: var(--bleed); box-shadow: none; }
