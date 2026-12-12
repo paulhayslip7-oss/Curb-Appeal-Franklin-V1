@@ -20,7 +20,7 @@ const ITEMS = [
     shop: '3.5 × 2 in, 16 pt matte cardstock, full color both sides.' },
   // Fixed designs: ready-made files in /admin/marketing/, built by scripts/render-door-hangers.cjs.
   { id: 'door-hanger-neighbor-quote', title: 'Door hanger: Franklin neighbor quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
-    note: 'Front: instant quote with blanks for weekly mowing (mow, edge, blow) and for year-round care by the month or year. Back: your family photo and Franklin story, the year-round list, and a reply within half a day.',
+    note: 'Front: instant quote with a blank for the basic weekly mowing price, or Proactive Year-Round Care by the month or year with every service listed. Back: your family photo and Franklin story, and how to reach you.',
     shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
 ];
 
