@@ -1,0 +1,92 @@
+/* Shared look for the 3.5 x 8.5 in door hangers (matches the Option A / B hanger). */
+@page { size: 3.5in 8.5in; margin: 0; }
+:root {
+  --dark: #0e2216; --green: #1c4229; --mid: #407a4f; --cream: #f6f3ec; --paper: #fcfbf7;
+  --gold: #806330; --gold-light: #dbc494; --ink: #141c17; --muted: #5c665e; --line: #d9d4c4;
+  --serif: 'Cormorant Garamond', 'Cormorant', Georgia, serif;
+  --sans: 'Instrument Sans', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #d8d4c8; font-family: var(--sans); color: var(--ink); }
+.sheets { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; padding: 32px; }
+.sheet { width: 3.5in; height: 8.5in; position: relative; overflow: hidden; background: var(--paper); box-shadow: 0 2px 12px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+@media print {
+  body { background: none; }
+  .sheets { display: block; padding: 0; }
+  .sheet { box-shadow: none; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Die-cut: 1.25 in hole centred 1.125 in from the top, with the slit to the corner. */
+.hole { position: absolute; left: calc(1.75in - 0.625in); top: calc(1.125in - 0.625in); width: 1.25in; height: 1.25in; border-radius: 50%; background: #d6d6d0; border: 1px solid #9c9a90; }
+.slit { position: absolute; inset: 0 0 auto 0; width: 3.5in; height: 1.2in; pointer-events: none; }
+.slit line { stroke: #d6d6d0; stroke-width: 2.5; }
+
+.band { background: var(--dark); color: var(--cream); position: relative; flex: none; }
+.band.top { --top-h: 2.95in; height: var(--top-h); }
+.band.top .logo { position: absolute; left: 50%; bottom: 0.32in; width: 2.3in; transform: translateX(-50%); }
+.cream-top { --top-h: 2.75in; height: var(--top-h); position: relative; flex: none; }
+.cream-top .logo { position: absolute; left: 50%; bottom: 0.18in; width: 2.1in; transform: translateX(-50%); }
+
+.body { padding: 0 22px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.eyebrow { font-weight: 600; font-size: 9px; letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; }
+.pill { align-self: flex-start; background: var(--dark); color: var(--gold-light); font-weight: 700; font-size: 9.5px; letter-spacing: 0.2em; padding: 5px 11px 5px calc(11px + 0.2em); border-radius: 999px; }
+h1, h2, h3 { text-wrap: balance; font-family: var(--serif); font-weight: 600; color: var(--dark); margin: 0; line-height: 1.08; }
+h1 { font-size: 29px; }
+h2 { font-size: 22px; }
+h3 { font-size: 17px; }
+.sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+.field { display: flex; align-items: flex-end; gap: 6px; font-size: 10.5px; color: var(--muted); }
+.field .blank { flex: 1; border-bottom: 1px solid var(--ink); height: 15px; }
+.row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.rule { height: 1px; background: var(--line); }
+
+.price { display: flex; align-items: flex-end; gap: 6px; }
+.price .cur { font-family: var(--serif); font-weight: 600; font-size: 34px; line-height: 0.9; }
+.price .blank { flex: 1; border-bottom: 1.5px solid currentColor; height: 34px; }
+.price .per { font-size: 12px; padding-bottom: 3px; white-space: nowrap; }
+
+.card { background: var(--green); color: var(--cream); border-radius: 4px; padding: 16px 18px; position: relative; }
+.card .eyebrow { color: var(--gold-light); }
+.card h3 { color: var(--cream); }
+
+.dots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dots li { position: relative; padding-left: 14px; font-size: 11px; line-height: 1.35; }
+.dots li::before { content: ''; position: absolute; left: 1px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold-light); }
+.dots.on-paper li::before { background: var(--gold); }
+.dots small { display: block; font-size: 9.5px; color: var(--muted); }
+.card .dots small { color: var(--gold-light); }
+
+.steps { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }
+.steps div { display: flex; gap: 12px; font-size: 11px; line-height: 1.38; }
+.steps b { font-family: var(--serif); font-weight: 600; color: var(--gold); font-size: 13px; width: 8px; flex: none; line-height: 1.15; }
+
+.seasons { display: flex; flex-direction: column; }
+.seasons div { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 10.5px; line-height: 1.38; }
+.seasons div:last-child { border-bottom: 1px solid var(--line); }
+.seasons span:first-child { font-family: var(--serif); font-weight: 600; font-size: 14px; color: var(--green); width: 58px; flex: none; line-height: 1.1; }
+
+.foot { margin-top: auto; padding: 16px 22px 22px; text-align: center; }
+.foot .label { font-size: 10.5px; color: var(--muted); }
+.foot .phone { font-family: var(--serif); font-weight: 600; font-size: 23px; color: var(--dark); margin-top: 2px; }
+.foot.tight { padding: 14px 22px 18px; }
+.foot.dark { background: var(--dark); color: var(--cream); }
+.foot.dark .label { color: var(--gold-light); }
+.foot.dark .phone { color: var(--cream); }
+.foot .web { font-size: 10px; margin-top: 3px; }
+.promise { display: inline-block; margin-top: 8px; border: 1.2px solid var(--gold-light); border-radius: 999px; padding: 4px 12px; font-size: 10px; font-weight: 600; }
+.foot:not(.dark) .promise { border-color: var(--gold); color: var(--dark); }
+.dog { position: absolute; width: 62px; right: 16px; top: -40px; }
+
+/* Print-shop file: 0.125 in bleed on every side, no hole or slit (the printer's die cuts them).
+   The render script adds class "print" to <html>. */
+.print body { background: none; }
+.print .sheets { display: block; padding: 0; }
+.print .sheet { width: 3.75in; height: 8.75in; padding: 0.125in; box-shadow: none; }
+.print .sheet > * { margin-left: -0.125in; margin-right: -0.125in; }
+.print .sheet > :first-child { margin-top: -0.125in; height: calc(var(--top-h) + 0.125in); }
+.print .hole, .print .slit { display: none; }
+.print .body { padding-left: calc(22px + 0.125in); padding-right: calc(22px + 0.125in); }
+.print .foot { margin-bottom: -0.125in; padding: 16px calc(22px + 0.125in) calc(22px + 0.125in); }
+.print .foot.tight { padding: 14px calc(22px + 0.125in) calc(18px + 0.125in); }

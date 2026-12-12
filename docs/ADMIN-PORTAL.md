@@ -105,6 +105,8 @@ Tap the green microphone button (bottom right on every screen, or *Create → Vo
 
 Artwork is the website's hero illustrations and the About photos (`src/crm/marketing-art.js`). After changing the designs in `src/crm/marketing.js`, refresh the preview images with `node scripts/render-marketing-previews.mjs` (needs poppler's `pdftoppm`).
 
+Two 3.5 × 8.5 in door hangers are fixed designs rather than generated ones: *lawn instant quote* (weekly price written in by hand) and *year-round care* (informational, blanks for the monthly and yearly price, reply within half a day). Their sources are HTML in `brand/door-hangers/`; the print-shop PDFs (with bleed), the guide PDFs (with the hole and slit) and the previews live in `public/admin/marketing/`. After editing a hanger, rebuild them with `node scripts/render-door-hangers.cjs` (needs Playwright with Chromium). They do not change with the campaign, offer line or Settings, so the phone number is written into the HTML.
+
 ## Invoices and PDF export
 
 *Contracts → Agreements → New invoice* creates an invoice numbered `INV-YYYY-####`, with the amount defaulted from the agreement's payment schedule for the month you pick (editable). Drafts can be previewed, then **Issue**d; issued invoices can be **Mark paid** (recorded as a payment against the agreement, so it counts as collected revenue) or **Void**ed. Paid invoices cannot be voided. **Export PDF** downloads the invoice; a paid invoice shows a PAID stamp and $0 due. Issuing does not email the customer; send the PDF yourself.

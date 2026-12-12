@@ -18,12 +18,20 @@ const ITEMS = [
     shop: '4 × 9 in rack card, 14–16 pt matte or uncoated cardstock (writable), full color both sides.' },
   { id: 'business-card', title: 'Business cards', size: '3.5 × 2 in · 2-sided', campaign: false, sheet: 'Home print: 10 per sheet on Avery 8371-style perforated card stock, double-sided.',
     shop: '3.5 × 2 in, 16 pt matte cardstock, full color both sides.' },
+  // Fixed designs: ready-made files in /admin/marketing/, built by scripts/render-door-hangers.cjs.
+  { id: 'door-hanger-lawn-quote', title: 'Door hanger: lawn instant quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
+    note: 'Write the weekly price in by hand: mowing, edging and blowing hard surfaces.',
+    shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
+  { id: 'door-hanger-year-round', title: 'Door hanger: year-round care', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
+    note: 'Informational: every year-round service, with blanks for the monthly and yearly price. Promises a reply within half a day.',
+    shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
 ];
 
 const state = { campaign: 'franklin', offer: '' };
 try { Object.assign(state, JSON.parse(localStorage.getItem('ca_marketing') || '{}')); } catch { /* fresh */ }
 
 const src = (item, extra = {}) => {
+  if (item.file) return `/admin/marketing/${item.id}${extra.guides ? '-guides' : ''}.pdf`;
   const q = new URLSearchParams({ ...(item.campaign ? { campaign: state.campaign } : {}), ...(item.campaign && state.offer ? { offer: state.offer } : {}), ...extra });
   return `/api/crm/marketing/${item.id}?${q}`;
 };
@@ -48,7 +56,8 @@ export function render(el) {
           <div class="muted"><strong>Print shop:</strong> ${esc(it.shop)} Includes 0.125 in bleed.</div>
           ${it.sheet ? `<div class="muted">${esc(it.sheet)}</div>` : ''}
           ${it.guides ? '<div class="muted"><strong>Open</strong> shows the hole and slit as the printer will cut them. They are not in the print file.</div>' : ''}
-          ${it.campaign ? '' : '<div class="muted">The same for every campaign.</div>'}
+          ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ''}
+          ${it.campaign ? '' : `<div class="muted">The same for every campaign${it.file ? ' and offer line' : ''}.</div>`}
         </div>
       </div>`).join('')}
     </div>
@@ -63,6 +72,7 @@ export function render(el) {
     $$('.mk-card', el).forEach((card) => {
       const it = ITEMS.find((x) => x.id === card.dataset.item);
       const base = it.campaign ? `${it.id}-${state.campaign}` : it.id;
+      if (it.file) card.querySelector('.mk-prev').classList.add('mk-pair');
       const pages = it.id === 'flyer' ? [1] : [1, 2];
       const prev = card.querySelector('.mk-prev');
       const html = pages.map((n) => `<img src="/admin/marketing/${base}-${n}.jpg" alt="${esc(it.title)} ${pages.length > 1 ? (n === 1 ? 'front' : 'back') : ''} preview" loading="lazy">`).join('')
