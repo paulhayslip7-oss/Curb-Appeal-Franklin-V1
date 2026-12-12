@@ -9,6 +9,7 @@ import { notifications } from './pages/notifications.js';
 const NAV = [
   ['overview', 'Overview', 'overview'],
   ['notifications', 'Notifications', 'bell'],
+  ['notes', 'Scratch Notes', 'pen'],
   ['prospects', 'Prospects', 'prospects'],
   ['contacts', 'Contacts', 'contacts'],
   ['companies', 'Companies', 'companies'],
@@ -27,6 +28,7 @@ const NAV = [
 const PAGES = {
   overview: () => import('./pages/overview.js'),
   notifications: () => import('./pages/notifications.js'),
+  notes: () => import('./pages/notes.js'),
   prospects: () => import('./pages/records.js'),
   contacts: () => import('./pages/records.js'),
   companies: () => import('./pages/records.js'),
@@ -161,6 +163,7 @@ function counts() {
   const now = notifications(d).now;
   return {
     notifications: now,
+    notes: (d.notes || []).filter((n) => ['pending', 'review', 'failed'].includes(n.status)).length,
     bell: now,
     prospects: d.accounts.filter((a) => a.lifecycle === 'prospect').length,
     proposals: d.proposals.filter((p) => !p.archived && (p.status === 'draft' || OUTSTANDING.includes(p.status))).length,
@@ -193,6 +196,7 @@ function shell() {
     if (e.target.closest('[data-signout]')) { e.preventDefault(); await api('POST', '/api/auth/logout'); location.hash = ''; showLogin('Signed out.'); }
     const q = e.target.closest('[data-quick]');
     if (q) popMenu(q, [
+      { label: 'Scratch note', icon: 'pen', run: () => { location.hash = '#/notes'; setTimeout(() => document.getElementById('ntext')?.focus(), 300); } },
       { label: 'Voice note', icon: 'chat', run: () => openVoice({ accountId: location.hash.match(/^#\/accounts\/([^/?]+)/)?.[1] }) },
       { label: 'Prospect', icon: 'prospects', run: newProspect },
       { label: 'Contact', icon: 'contacts', run: () => editRecord('contacts') },
@@ -275,6 +279,7 @@ async function start() {
   loadIntegrations().catch(() => {});
   shell();
   window.addEventListener('hashchange', route);
+  window.addEventListener('ca:counts', () => paintNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'overview'));
   window.addEventListener('ca:data', () => { paintNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'overview'); route(); });
   if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/overview';
   else route();

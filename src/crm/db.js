@@ -9,7 +9,7 @@
 import { initialData, DEFAULT_STAGES, LEGACY_STAGES } from './seed.js';
 
 const KEY = 'crm/db';
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 // Ordered migrations. Each takes the data at version n-1 and returns version n.
 const MIGRATIONS = [
@@ -29,6 +29,8 @@ const MIGRATIONS = [
     });
     return { ...d, stages: DEFAULT_STAGES.map((s) => ({ ...s })), deals, schema: 3 };
   },
+  // 4: scratch notes sorted by AI (typed, dictated or emailed in)
+  (d) => ({ ...d, notes: d.notes || [], schema: 4 }),
 ];
 
 function migrate(data) {

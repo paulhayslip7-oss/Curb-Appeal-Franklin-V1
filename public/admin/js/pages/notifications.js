@@ -19,7 +19,8 @@ export function notifications(d = S.data) {
   const unsent = d.proposals.filter((p) => !p.archived && p.status === 'ready' && !p.sentAt && lockedVersion(p) && Date.now() - Date.parse(lockedVersion(p).lockedAt) > DAY);
   const stageOf = (x) => d.stages.find((s) => s.id === x.stageId);
   const noStep = d.deals.filter((x) => stageOf(x)?.kind === 'open' && !open.some((k) => k.dealId === x.id) && !d.tasks.some((k) => k.status === 'open' && k.accountId === x.accountId));
-  return { overdue, dueToday, soon, unsent, noStep, now: overdue.length + dueToday.length + unsent.length };
+  const notes = (d.notes || []).filter((n) => n.status === 'review' || n.status === 'failed');
+  return { overdue, dueToday, soon, unsent, noStep, notes, now: overdue.length + dueToday.length + unsent.length + notes.length };
 }
 
 const phoneOf = (accountId) => {
@@ -54,9 +55,12 @@ export function render(el) {
       <div class="small muted">${esc(stage(x.stageId)?.name || '')} · in stage ${Math.max(0, Math.floor((Date.now() - Date.parse(x.stageEnteredAt || x.createdAt)) / DAY))}d</div></div>
       <div class="nt-act">${contactLinks(x.accountId)}<button class="btn sm" data-plan="${x.id}">${icon('plus')}Set follow-up</button></div></div>`);
 
+  const notesRows = n.notes.map((x) => `<div class="list-row nt"><div class="grow"><div><strong>${x.status === 'failed' ? 'Scratch note could not be sorted' : `Scratch note ready to review${x.result?.updates?.length ? ` (${x.result.updates.length} customer${x.result.updates.length > 1 ? 's' : ''})` : ''}`}</strong></div>
+      <div class="small muted">${esc(x.source === 'email' ? 'Emailed' : 'Typed')} · ${esc(x.text.slice(0, 90))}${x.text.length > 90 ? '…' : ''}</div></div>
+      <div class="nt-act"><a class="btn sm primary" href="#/notes">Review</a></div></div>`);
   el.innerHTML = `<div class="ph"><div><h1>Notifications</h1><div class="sub">${n.now ? `${n.now} thing${n.now > 1 ? 's' : ''} need${n.now === 1 ? 's' : ''} your attention.` : 'You are all caught up.'}</div></div></div>
     <div class="stack">
-      ${section('Needs attention', [...n.overdue.map(task), ...n.dueToday.map(task), ...unsent], 'Nothing due. Nice work.', 'nt-now')}
+      ${section('Needs attention', [...notesRows, ...n.overdue.map(task), ...n.dueToday.map(task), ...unsent], 'Nothing due. Nice work.', 'nt-now')}
       ${section('Coming up this week', n.soon.map(task), 'No follow-ups in the next 7 days.')}
       ${noStep.length ? section('Open deals with no next step', noStep, '') : ''}
     </div>`;

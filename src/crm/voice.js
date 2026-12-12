@@ -43,6 +43,44 @@ export const PLAN_SCHEMA = obj({
   questions: { type: 'array', items: str },
 });
 
+// Scratch notes (typed, pasted or emailed in) can cover several customers at
+// once: one update per customer.
+export const LOST_REASON_CODES = ['price', 'competitor', 'diy', 'timing', 'no_response', 'scope', 'other'];
+const { questions: _q, ...UPDATE_PROPS } = PLAN_SCHEMA.properties;
+export const UPDATE_SCHEMA = obj({
+  ...UPDATE_PROPS,
+  lostReasonCode: { type: 'string', enum: [...LOST_REASON_CODES, ''] },
+  lostReason: str,
+  questions: { type: 'array', items: str },
+});
+export const NOTES_SCHEMA = obj({
+  updates: { type: 'array', items: UPDATE_SCHEMA },
+  questions: { type: 'array', items: str },
+});
+
+const NOTES_SYSTEM = `You sort scratch notes into the CRM of Curb Appeal, a lawn care and property maintenance company in Franklin, Brentwood and Nashville, Tennessee, owned by Paul Hayslip. Paul types or dictates these quickly between estimates, or forwards them by email, so expect shorthand, typos, fragments, and several customers in one note. An emailed note may include signatures, disclaimers or quoted earlier messages; ignore those.
+
+Return one update per customer the note is about, in the order they appear. Skip lines that are about no customer (personal reminders to himself go in an update with account match "none").
+
+For each update:
+- summary: one sentence, past tense, saying what happened with this customer.
+- organizedNote: only this customer's part, rewritten clearly as short "- " bullet lines. Keep every concrete detail (names, prices, lot details, gate codes, preferences, objections, timing). Add nothing Paul did not write.
+- activityType: call, email, text, in_person, meeting, note or other. An estimate, walkthrough or site visit is in_person. Use note when unclear.
+- account: match an existing account from the list only when the note clearly refers to it; copy accountId exactly. Residential customers are often listed by last name or street ("Smith Residence", "the Smiths on Lewisburg Pike"); match on name, street or contact. Use "new" for a household or business not in the list (newName: for a household use "<Last name> Residence" unless Paul names it differently; newKind residential unless it is clearly a business; market from the city if said, else ""). Otherwise "none". Leave unused fields as empty strings.
+- contact: an existing contact (contactId copied exactly), a new person named in the note, or "none". Only an email or phone number that is written in the note; never guess one.
+- property: a service address only if written, plus property notes (lot size, slopes, gates, beds, irrigation, dogs, access).
+- tasks: concrete follow-ups Paul wrote or implied ("call back Tues", "send estimate", "check in after the holidays"). due is YYYY-MM-DD resolved from relative dates against today's date given in the message; "" when no date.
+- nextFollowUp: YYYY-MM-DD when a follow-up date is stated or clearly implied, else "".
+- stageId: only when the note clearly says where the customer stands. prospect = asked for an estimate, estimate scheduled, measured or sent. verbal_yes = said yes but has not confirmed a start. confirmed = confirmed / signed / ready to start. lost = said no, went with someone else, or not interested. "" when nothing changed.
+- lostReasonCode and lostReason: only with stageId lost. price (too expensive), competitor (went with another company), diy (doing it themselves), timing (not now / maybe later), no_response (stopped responding), scope (needs services Curb Appeal does not offer), other. lostReason is a few words of detail in Paul's terms. Else "" and "".
+- estimatedMonthlyCents: a monthly price Paul wrote for this customer, in whole cents ($180/mo is 18000; a weekly price times 4.33, rounded to the nearest dollar). null when none.
+- servicesOfInterest: services the customer wants, in plain words (weekly mowing, mulch, leaf cleanup, aeration, shrub trimming).
+- questions: what Paul should confirm about this customer (for example two accounts could match). Usually empty.
+
+Top-level questions: anything about the note as a whole that is unclear. Usually empty.
+
+Never invent prices, emails, phone numbers, addresses, names or dates. When unsure, leave the field empty and ask a short question.`;
+
 const SYSTEM = `You organize dictated voice notes for the CRM of Curb Appeal, a premium residential and commercial property maintenance company in Franklin, Brentwood and Nashville, Tennessee, owned by Paul Hayslip. Paul records these notes on his phone after calls, site walkthroughs, meetings and drive-bys. Transcripts come from speech recognition, so expect missing punctuation and misheard words; interpret them sensibly.
 
 Return a plan for updating the CRM:
@@ -118,6 +156,32 @@ export function createVoiceAI(env, { client } = {}) {
         return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
       } catch {
         throw Object.assign(new Error('That receipt could not be read. Enter it by hand.'), { status: 502 });
+      }
+    },
+    /** Sort a scratch note (possibly about several customers) into per-customer updates. Nothing is saved. */
+    async organizeNotes({ text, context }) {
+      if (!configured) throw Object.assign(new Error('AI note sorting is not set up yet (ANTHROPIC_API_KEY). Your note is saved; it will be sorted once the key is added.'), { status: 409 });
+      anthropic ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 55_000, maxRetries: 1 });
+      const user = `Today is ${context.today} (${context.weekday}), time zone America/Chicago.\n\nDeal stages (id: name):\n${context.stages.map((s) => `${s.id}: ${s.name}`).join('\n')}\n\nAccounts and contacts:\n${JSON.stringify(context.accounts)}\n\nScratch note${context.source === 'email' ? ` (emailed in${context.subject ? `, subject "${context.subject}"` : ''})` : ''}:\n"""\n${text}\n"""`;
+      let res;
+      try {
+        res = await anthropic.beta.messages.create({
+          model: VOICE_MODEL,
+          max_tokens: 16000,
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          output_config: { effort: 'medium', format: { type: 'json_schema', schema: NOTES_SCHEMA } },
+          system: NOTES_SYSTEM,
+          messages: [{ role: 'user', content: user }],
+        });
+      } catch (err) { fail(err); }
+      if (res.stop_reason === 'refusal') throw Object.assign(new Error('The AI declined to sort this note. It is saved; add it to a customer by hand.'), { status: 422 });
+      if (res.stop_reason === 'max_tokens') throw Object.assign(new Error('That note was too long to sort in one go. Split it into smaller notes.'), { status: 422 });
+      try {
+        const out = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+        return { result: { updates: Array.isArray(out.updates) ? out.updates : [], questions: Array.isArray(out.questions) ? out.questions : [] }, model: res.model, usage: { input: res.usage.input_tokens, output: res.usage.output_tokens } };
+      } catch {
+        throw Object.assign(new Error('The AI response could not be read. Try sorting the note again.'), { status: 502 });
       }
     },
     async plan({ transcript, context }) {

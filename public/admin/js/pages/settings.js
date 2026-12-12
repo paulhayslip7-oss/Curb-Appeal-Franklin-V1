@@ -9,7 +9,8 @@ import { makeZip } from '../zip.js';
 const TABS = [['business', 'Business'], ['proposals', 'Proposal defaults'], ['pipeline', 'Pipeline stages'], ['areas', 'Markets & neighborhoods'], ['integrations', 'Integrations'], ['security', 'Security'], ['data', 'Import & export'], ['email', 'Email log'], ['audit', 'Audit log']];
 let tab = 'business';
 
-export async function render(el) {
+export async function render(el, { query } = {}) {
+  if (query?.get('tab') && TABS.some(([k]) => k === query.get('tab'))) tab = query.get('tab');
   await loadIntegrations().catch(() => {});
   el.innerHTML = `<div class="ph"><div><h1>Settings</h1></div></div><div class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}">${esc(l)}</button>`).join('')}</div><div id="tb"></div>`;
   const paint = () => {
@@ -119,13 +120,26 @@ function integrations(box) {
       <div>${em.configured ? `Sending as <strong>${esc(em.from)}</strong>.` : 'Set RESEND_API_KEY and EMAIL_FROM in Netlify, and verify curbappealfranklin.com in Resend by adding the SPF and DKIM records it gives you. Until then, emails are queued as "not configured" and nothing is sent.'}</div>
       <div><div class="flabel">Template previews</div>${['proposalDelivery', 'proposalReminder', 'ownerSigned', 'customerSigned', 'expiringProposal', 'renewalUpcoming'].map((t) => `<button class="btn sm" data-tpl="${t}" style="margin:0 4px 4px 0">${esc(t.replace(/([A-Z])/g, ' $1').toLowerCase())}</button>`).join('')}</div>
     </div></div>
-    <div class="panel c6"><div class="hd"><h2>AI voice notes (Claude)</h2><div class="tools">${i.ai?.configured ? '<span class="b green">Configured</span>' : '<span class="b amber">Not set up</span>'}</div></div><div class="bd stack small">
-      <div>${i.ai?.configured ? `Voice notes are organized by <strong>${esc(i.ai.model)}</strong> and logged to the CRM after you review them.` : 'Add ANTHROPIC_API_KEY in Netlify (from console.anthropic.com → API keys) and redeploy. Until then, voice notes are saved as plain notes.'}</div>
+    <div class="panel c6"><div class="hd"><h2>AI notes (Claude)</h2><div class="tools">${i.ai?.configured ? '<span class="b green">Configured</span>' : '<span class="b amber">Not set up</span>'}</div></div><div class="bd stack small">
+      <div>${i.ai?.configured ? `Scratch notes and voice notes are sorted by <strong>${esc(i.ai.model)}</strong> and saved to the CRM after you review them.` : 'Add ANTHROPIC_API_KEY in Netlify (from console.anthropic.com → API keys) and redeploy. Until then, notes are saved but not sorted.'}</div>
       <div class="muted">Each note sends the transcript plus a compact list of your customers (names, contacts, stages) to Anthropic's API to be organized. Usage is billed to your Anthropic account; a typical note costs a few cents.</div>
+    </div></div>
+    <div class="panel c6"><div class="hd"><h2>Email notes in</h2><div class="tools">${S.data.settings.notesInbound?.token ? '<span class="b green">Address created</span>' : '<span class="b amber">Not set up</span>'}</div></div><div class="bd stack small">
+      <div>Forward or send notes from your own email and they land in <a href="#/notes">Scratch Notes</a>, sorted by Claude and waiting for your OK. Only mail from <strong>${esc([i.security?.adminEmail, S.data.settings.notifyEmail, S.data.settings.business?.email].filter(Boolean).filter((x, j, a) => a.indexOf(x) === j).join(', ') || 'your owner email')}</strong> is accepted.</div>
+      ${S.data.settings.notesInbound?.token ? `<div><div class="flabel">Inbound webhook URL (keep private)</div><div class="linkbox"><input class="in" readonly id="nin" value="${esc(site)}/api/notes/inbound/${esc(S.data.settings.notesInbound.token)}"><button class="btn icon" data-nincopy title="Copy">${icon('copy')}</button></div></div>` : ''}
+      <div class="muted">One-time setup: create a free inbound address with an email-parsing service (Postmark Inbound, CloudMailin or Mailgun Routes). Paste the URL above as its webhook, choose the JSON format, then save that service's email address in your phone contacts as "CRM Notes". ${S.data.settings.notesInbound?.token ? 'Making a new URL turns off the old one.' : ''}</div>
+      <div class="row"><button class="btn" data-ninnew>${S.data.settings.notesInbound?.token ? 'Make a new URL' : 'Create my private URL'}</button></div>
     </div></div>
     <div class="panel c6"><div class="hd"><h2>Site</h2></div><div class="bd small">${i.site?.sessionSecret ? '✓ SESSION_SECRET is set in Netlify.' : '✓ Sessions are signed with a random key generated and kept in private site storage (no SESSION_SECRET needed).'} ${i.site?.url ? `SITE_URL: <code>${esc(i.site.url)}</code>` : 'SITE_URL not set: links use the address you are browsing from.'}</div></div>
   </div>`;
   box.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-nincopy]')) { await navigator.clipboard.writeText($('#nin', box).value).catch(() => {}); toast('Copied'); return; }
+    if (e.target.closest('[data-ninnew]')) {
+      if (S.data.settings.notesInbound?.token && !confirm('Make a new URL? The old one stops working, so update it in your email service.')) return;
+      const r = await api('POST', '/api/crm/notes/inbound-token');
+      S.data.settings.notesInbound = { ...(S.data.settings.notesInbound || {}), token: r.token };
+      toast('Private URL created'); await reload(); return;
+    }
     if (e.target.closest('[data-dstest]')) {
       const r = await api('POST', '/api/crm/integrations/docusign/test');
       $('#dsres', box).innerHTML = r.ok ? `<span class="b green">${esc(r.message)}</span>` : `<span class="b red">${esc(r.message)}</span>${r.consentUrl ? ` <a href="${esc(r.consentUrl)}" target="_blank" rel="noopener">Grant consent ↗</a>` : ''}`;
