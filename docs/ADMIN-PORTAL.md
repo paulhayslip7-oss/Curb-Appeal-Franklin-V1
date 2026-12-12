@@ -105,7 +105,7 @@ Tap the green microphone button (bottom right on every screen, or *Create → Vo
 
 Artwork is the website's hero illustrations and the About photos (`src/crm/marketing-art.js`). After changing the designs in `src/crm/marketing.js`, refresh the preview images with `node scripts/render-marketing-previews.mjs` (needs poppler's `pdftoppm`).
 
-Two 3.5 × 8.5 in door hangers are fixed designs rather than generated ones: *lawn instant quote* (weekly price written in by hand) and *year-round care* (informational, blanks for the monthly and yearly price, reply within half a day). Their sources are HTML in `brand/door-hangers/`; the print-shop PDFs (with bleed), the guide PDFs (with the hole and slit) and the previews live in `public/admin/marketing/`. After editing a hanger, rebuild them with `node scripts/render-door-hangers.cjs` (needs Playwright with Chromium). They do not change with the campaign, offer line or Settings, so the phone number is written into the HTML.
+The 3.5 × 8.5 in *Franklin neighbor quote* door hanger is a fixed design rather than a generated one. The front is an instant quote with blanks for weekly mowing (mow, edge, blow) and for year-round care by the month or year. The back has the family photo, Paul's Franklin story, the year-round list and a reply within half a day. Its source is HTML in `brand/door-hangers/`; the print-shop PDF (with bleed), the guide PDF (with the hole and slit) and the previews live in `public/admin/marketing/`. After editing it, rebuild them with `node scripts/render-door-hangers.cjs` (needs Playwright with Chromium). It does not change with the campaign, offer line or Settings, so the phone number is written into the HTML.
 
 ## Invoices and PDF export
 

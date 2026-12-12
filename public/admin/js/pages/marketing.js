@@ -19,11 +19,8 @@ const ITEMS = [
   { id: 'business-card', title: 'Business cards', size: '3.5 × 2 in · 2-sided', campaign: false, sheet: 'Home print: 10 per sheet on Avery 8371-style perforated card stock, double-sided.',
     shop: '3.5 × 2 in, 16 pt matte cardstock, full color both sides.' },
   // Fixed designs: ready-made files in /admin/marketing/, built by scripts/render-door-hangers.cjs.
-  { id: 'door-hanger-lawn-quote', title: 'Door hanger: lawn instant quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
-    note: 'Write the weekly price in by hand: mowing, edging and blowing hard surfaces.',
-    shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
-  { id: 'door-hanger-year-round', title: 'Door hanger: year-round care', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
-    note: 'Informational: every year-round service, with blanks for the monthly and yearly price. Promises a reply within half a day.',
+  { id: 'door-hanger-neighbor-quote', title: 'Door hanger: Franklin neighbor quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
+    note: 'Front: instant quote with blanks for weekly mowing (mow, edge, blow) and for year-round care by the month or year. Back: your family photo and Franklin story, the year-round list, and a reply within half a day.',
     shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
 ];
 

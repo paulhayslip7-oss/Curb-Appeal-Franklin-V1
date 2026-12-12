@@ -11,8 +11,7 @@ const { chromium } = require('playwright');
 const SRC = path.join(__dirname, '..', 'brand', 'door-hangers');
 const OUT = path.join(__dirname, '..', 'public', 'admin', 'marketing');
 const HANGERS = [
-  ['lawn-instant-quote', 'door-hanger-lawn-quote'],
-  ['proactive-exterior-care', 'door-hanger-year-round'],
+  ['franklin-neighbor-quote', 'door-hanger-neighbor-quote'],
 ];
 
 (async () => {
@@ -25,6 +24,8 @@ const HANGERS = [
     for (const [i, s] of sheets.entries()) await s.screenshot({ path: path.join(OUT, `${name}-${i + 1}.jpg`), type: 'jpeg', quality: 85 });
     await page.pdf({ path: path.join(OUT, `${name}-guides.pdf`), width: '3.5in', height: '8.5in', printBackground: true });
     await page.evaluate(() => document.documentElement.classList.add('print'));
+    // hanger.css sets @page to the trim size; the print file's page is trim plus bleed.
+    await page.addStyleTag({ content: '@page { size: 3.75in 8.75in; margin: 0; }' });
     await page.pdf({ path: path.join(OUT, `${name}.pdf`), width: '3.75in', height: '8.75in', printBackground: true });
     await page.close();
     console.log(name, sheets.length, 'pages');
