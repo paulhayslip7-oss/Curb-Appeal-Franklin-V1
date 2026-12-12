@@ -143,8 +143,7 @@ function renderSimple(p, s, contact) {
     ${p.intro ? sec('Executive Summary', paras(p.intro)) : ''}
     ${p.programs.map((g) => sec(p.programs.length > 1 ? g.name || 'Service' : 'Your Service', block(g))).join('')}
     <div class="pv-sign">
-      <h2>${s.state === 'signed' ? 'Thank you!' : 'Ready to get started?'}</h2>
-      <p>${s.state === 'signed' ? `You're on the schedule. ${esc(b.owner || '')} will be in touch before the first visit.` : `Just call or text ${esc(b.owner || 'us')}${b.phone ? ` at ${esc(b.phone)}` : ''}, or reply to the email this came in.`}</p>
+      ${p.footer ? paras(p.footer) : ''}
       <div class="pv-actions" style="background:none;padding:6px 0 0">${s.state === 'signed' ? '' : callBtn}${pdfBtn}${contact}</div>
     </div>
     <p class="pv-foot">${esc(b.name)} · ${esc(b.serviceAreas || '')} · <a href="${esc(b.website)}">${esc((b.website || '').replace(/^https?:\/\//, ''))}</a></p>`;

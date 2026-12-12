@@ -428,10 +428,11 @@ async function layoutSimple({ proposal, version, business, draft, scale: k, shor
     y -= bh + 8 * k;
   }
 
-  // closing line
-  y -= 6 * k;
-  const reach = [business.phone && `call or text ${business.phone}`, business.email && `email ${business.email}`].filter(Boolean).join(', or ');
-  text(`Ready to get started? ${reach ? `Just ${reach}.` : 'Just reply to this quote.'}${business.owner ? ` Thank you, ${business.owner}` : ''}`, { f: font.serif_italic, size: 11, color: C.dark, after: 0 });
+  // footer text, written per quote in the editor (nothing if left blank)
+  if (String(data.footer || '').trim()) {
+    y -= 6 * k;
+    for (const para of String(data.footer).split(/\n{2,}/).map((x) => x.trim()).filter(Boolean)) text(para, { f: font.serif_italic, size: 11, color: C.dark, after: 4 });
+  }
 
   // footer
   const foot = [business.name, business.phone, business.email, business.website?.replace(/^https?:\/\//, '')].filter(Boolean).join('  ·  ');

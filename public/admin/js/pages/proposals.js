@@ -192,6 +192,7 @@ function builder(el, id) {
       </div></div></section>
       <section class="sec" style="margin-top:12px"><div class="sh"><span class="no">02</span><h3>Executive summary</h3></div><div class="sb">${area('intro', data.intro, 6, 'A short, personal introduction: what the customer gets and why it matters to them.')}</div></section>
       <section class="sec" style="margin-top:12px"><div class="sh"><span class="no">03</span><h3>${simple ? 'Service, scope &amp; per-visit price' : 'Maintenance program, scope &amp; pricing'}</h3>${locked ? '' : `<div class="grow"></div><button type="button" class="btn sm" data-add-prog>${icon('plus')}Add program</button>`}</div><div class="sb">${simple ? simpleHint() : ''}${data.programs.map(programHtml).join('') || '<div class="empty">No programs yet.</div>'}</div></section>
+      ${simple ? `<section class="sec" style="margin-top:12px"><div class="sh"><span class="no">04</span><h3>Footer</h3></div><div class="sb">${area('footer', data.footer, 3, 'Shown at the bottom of the quote. Leave blank for none.')}</div></section>` : ''}
       ${simple ? '' : `<section class="sec" style="margin-top:12px"><div class="sh"><span class="no">04</span><h3>Terms</h3>${locked ? '' : '<div class="grow"></div><button type="button" class="btn sm" data-defaults>Reset to defaults</button>'}</div><div class="sb stack">
         <label class="f"><span>Payment terms</span>${area('paymentTerms', data.paymentTerms, 3)}</label>
         <label class="f"><span>Weather and scheduling provisions</span>${area('weather', data.weather, 3)}</label>

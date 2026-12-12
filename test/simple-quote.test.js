@@ -66,7 +66,7 @@ test('simple quote end to end: create, finalize, customer page, no signing, Conf
   const v = structuredClone(p.versions[0].data);
   assert.equal(v.format, 'simple');
   assert.equal(v.title, 'Service Quote');
-  Object.assign(v, { intro: 'Weekly mowing to keep the lawn sharp all season.', recipient: { name: 'Chris Gammill', email: '', title: '' }, property: { address: '412 Dunbar Rd', city: 'Franklin', state: 'TN', zip: '37064' } });
+  Object.assign(v, { footer: 'Call or text Paul at (615) 945-1614.', intro: 'Weekly mowing to keep the lawn sharp all season.', recipient: { name: 'Chris Gammill', email: '', title: '' }, property: { address: '412 Dunbar Rd', city: 'Franklin', state: 'TN', zip: '37064' } });
   Object.assign(v.programs[0], { startDate: '2027-03-01', endDate: '2027-11-15', lineItems: lines });
   const saved = await call('PUT', `/api/crm/proposals/${p.id}/draft`, { data: v });
   assert.deepEqual(saved.data.blockers, [], 'no email needed for a simple quote');
@@ -82,6 +82,7 @@ test('simple quote end to end: create, finalize, customer page, no signing, Conf
   const q = pub.data.proposal;
   assert.equal(q.format, 'simple');
   assert.equal(q.intro, 'Weekly mowing to keep the lawn sharp all season.');
+  assert.equal(q.footer, 'Call or text Paul at (615) 945-1614.');
   assert.equal(q.programs[0].frequency, 'Weekly');
   assert.equal(q.programs[0].startDate, '2027-03-01');
   assert.equal(q.programs[0].prices[0].cents, 4500);

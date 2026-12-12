@@ -163,6 +163,7 @@ export function cleanProposalData(d) {
     // 'simple' = one-page quote (dates, frequency, scope, per-visit price); 'full' = the complete proposal.
     format: d?.format === 'simple' ? 'simple' : 'full',
     intro: text(d?.intro, 6000),
+    footer: text(d?.footer, 1500),
     recipient: { name: str(d?.recipient?.name, 120), email: str(d?.recipient?.email, 160).toLowerCase(), title: str(d?.recipient?.title, 80) },
     company: { name: str(d?.company?.name, 140) },
     property: { address: str(d?.property?.address, 160), city: str(d?.property?.city, 60), state: str(d?.property?.state, 2).toUpperCase(), zip: str(d?.property?.zip, 10) },
@@ -179,7 +180,7 @@ export function publicProposal(p, version, business) {
     // A simple quote shows only dates, frequency, scope and per-visit price: no totals or terms.
     return {
       format: 'simple', number: p.number, title: d.title, intro: d.intro, recipient: { name: d.recipient.name, title: d.recipient.title }, company: d.company, property: d.property,
-      validUntil: d.validUntil, programs: simpleQuote(d), version: version.n, preparedAt: version.lockedAt || version.createdAt,
+      validUntil: d.validUntil, footer: d.footer || '', programs: simpleQuote(d), version: version.n, preparedAt: version.lockedAt || version.createdAt,
       business: { name: business.name, owner: business.owner, email: business.email, phone: business.phone, website: business.website, serviceAreas: business.serviceAreas },
     };
   }
