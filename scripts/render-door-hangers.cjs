@@ -3,6 +3,8 @@
 //   <name>.pdf          print-shop file: 0.125 in bleed, no hole or slit
 //   <name>-guides.pdf   trim size, with the hole and slit drawn where they will be cut
 //   <name>-1.jpg / -2.jpg  front and back previews (120 dpi)
+//   <name>-vistaprint-front.png / -back.png  one file per side for Vistaprint's
+//                       upload: 300 dpi with 1/16 in bleed (3.625 x 8.625 in), no hole
 // Needs Playwright with Chromium and network access to Google Fonts.
 // Run after editing a hanger:  node scripts/render-door-hangers.cjs
 const path = require('node:path');
@@ -27,6 +29,13 @@ const HANGERS = [
     // hanger.css sets @page to the trim size; the print file's page is trim plus bleed.
     await page.addStyleTag({ content: '@page { size: 3.75in 8.75in; margin: 0; }' });
     await page.pdf({ path: path.join(OUT, `${name}.pdf`), width: '3.75in', height: '8.75in', printBackground: true });
+    // Vistaprint: one image per side, 1/16 in bleed, 300 dpi.
+    const vp = await browser.newPage({ viewport: { width: 800, height: 900 }, deviceScaleFactor: 300 / 96 });
+    await vp.goto(`file://${path.join(SRC, `${file}.html`)}`, { waitUntil: 'networkidle' });
+    await vp.evaluate(() => { document.documentElement.classList.add('print', 'vistaprint'); return document.fonts.ready; });
+    const sides = await vp.$$('.sheet');
+    for (const [i, s] of sides.entries()) await s.screenshot({ path: path.join(OUT, `${name}-vistaprint-${i ? 'back' : 'front'}.png`) });
+    await vp.close();
     await page.close();
     console.log(name, sheets.length, 'pages');
   }

@@ -82,13 +82,15 @@ h3 { font-size: 17px; }
 
 /* Print-shop file: 0.125 in bleed on every side, no hole or slit (the printer's die cuts them).
    The render script adds class "print" to <html>. */
+.print { --bleed: 0.125in; }
+.print.vistaprint { --bleed: 0.0625in; }
 .print body { background: none; }
 .print .sheets { display: block; padding: 0; }
-.print .sheet { width: 3.75in; height: 8.75in; padding: 0.125in; box-shadow: none; }
-.print .sheet > * { margin-left: -0.125in; margin-right: -0.125in; }
-.print .sheet > :first-child { margin-top: -0.125in; height: calc(var(--top-h) + 0.125in); }
+.print .sheet { width: calc(3.5in + 2 * var(--bleed)); height: calc(8.5in + 2 * var(--bleed)); padding: var(--bleed); box-shadow: none; }
+.print .sheet > * { margin-left: calc(-1 * var(--bleed)); margin-right: calc(-1 * var(--bleed)); }
+.print .sheet > :first-child { margin-top: calc(-1 * var(--bleed)); height: calc(var(--top-h) + var(--bleed)); }
 .print .hole, .print .slit { display: none; }
-.print .body { padding-left: calc(22px + 0.125in); padding-right: calc(22px + 0.125in); }
-.print .foot { margin-bottom: -0.125in; padding: 16px calc(22px + 0.125in) calc(22px + 0.125in); }
-.print .foot.tight { padding: 14px calc(22px + 0.125in) calc(18px + 0.125in); }
-.print .foot.compact { padding: 12px calc(22px + 0.125in) calc(16px + 0.125in); }
+.print .body { padding-left: calc(22px + var(--bleed)); padding-right: calc(22px + var(--bleed)); }
+.print .foot { margin-bottom: calc(-1 * var(--bleed)); padding: 16px calc(22px + var(--bleed)) calc(22px + var(--bleed)); }
+.print .foot.tight { padding: 14px calc(22px + var(--bleed)) calc(18px + var(--bleed)); }
+.print .foot.compact { padding: 12px calc(22px + var(--bleed)) calc(16px + var(--bleed)); }

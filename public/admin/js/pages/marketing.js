@@ -19,7 +19,7 @@ const ITEMS = [
   { id: 'business-card', title: 'Business cards', size: '3.5 × 2 in · 2-sided', campaign: false, sheet: 'Home print: 10 per sheet on Avery 8371-style perforated card stock, double-sided.',
     shop: '3.5 × 2 in, 16 pt matte cardstock, full color both sides.' },
   // Fixed designs: ready-made files in /admin/marketing/, built by scripts/render-door-hangers.cjs.
-  { id: 'door-hanger-neighbor-quote', title: 'Door hanger: Franklin neighbor quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true,
+  { id: 'door-hanger-neighbor-quote', title: 'Door hanger: Franklin neighbor quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true, vistaprint: true,
     note: 'Front: instant quote with a monthly blank for basic lawn servicing (weekly, March through November, weather permitting), or a monthly blank for Proactive Year-Round Care with its services listed. Back: your family photo and Franklin story, and how to reach you.',
     shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
 ];
@@ -50,6 +50,11 @@ export function render(el) {
             ${it.sheet ? '<a class="btn sm" data-dl="sheet">Home print sheet</a>' : ''}
             <a class="btn ghost sm" data-open target="_blank" rel="noopener">${icon('eye')}Open</a>
           </div>
+          ${it.vistaprint ? `<div class="row">
+            <a class="btn sm" href="/admin/marketing/${it.id}-vistaprint-front.png" download="Curb Appeal door hanger - Vistaprint FRONT.png">Vistaprint front</a>
+            <a class="btn sm" href="/admin/marketing/${it.id}-vistaprint-back.png" download="Curb Appeal door hanger - Vistaprint BACK.png">Vistaprint back</a>
+          </div>
+          <div class="muted"><strong>Vistaprint:</strong> choose Door Hangers, 3.5 × 8.5 in, then upload your own design: the front file for the front, the back file for the back. Each is 300 dpi with 1/16 in bleed (3.625 × 8.625 in).</div>` : ''}
           <div class="muted"><strong>Print shop:</strong> ${esc(it.shop)} Includes 0.125 in bleed.</div>
           ${it.sheet ? `<div class="muted">${esc(it.sheet)}</div>` : ''}
           ${it.guides ? '<div class="muted"><strong>Open</strong> shows the hole and slit as the printer will cut them. They are not in the print file.</div>' : ''}
