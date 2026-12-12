@@ -3,6 +3,7 @@
 //   apparel-<name>.pdf   vector art at actual print size, transparent background,
 //                        all text converted to outlines, solid spot colours only
 //   apparel-<name>.png   the same art as a transparent 600 dpi PNG
+//   apparel-<name>-white.*  the same files with the logo in white, for dark garments
 //   apparel-<name>-1.jpg preview on a light garment colour
 // Also writes the SVG sources to brand/apparel/.
 // Needs Playwright with Chromium. Run:  node scripts/render-apparel.cjs
@@ -159,7 +160,12 @@ const svgDoc = (art, pad) => {
     ['sweatshirt-back', sweatshirtBack()],
   ];
   const browser = await chromium.launch();
-  for (const [name, art] of jobs) {
+  // Each design twice: logo green (for light garments) and white (for dark garments).
+  // Only the logo green changes; the Bernese keeps its own colours.
+  const variants = [['', null, '#e9e4d8'], ['-white', '#ffffff', '#2e3330']];
+  for (const [base, art0] of jobs) for (const [suffix, swap, garment] of variants) {
+    const name = base + suffix;
+    const art = swap ? { ...art0, svg: art0.svg.split(INK.green).join(swap) } : art0;
     const doc = svgDoc(art, 0.06 * IN);
     fs.writeFileSync(path.join(SRC, `${name}.svg`), doc.svg);
     const html = `<!doctype html><html><head><style>@page{size:${(doc.w / IN).toFixed(4)}in ${(doc.h / IN).toFixed(4)}in;margin:0}html,body{margin:0;background:transparent}svg{display:block}</style></head><body>${doc.svg}</body></html>`;
@@ -172,10 +178,10 @@ const svgDoc = (art, pad) => {
     await (await png.$('svg')).screenshot({ path: path.join(OUT, `apparel-${name}.png`), omitBackground: true });
     setPngDpi(path.join(OUT, `apparel-${name}.png`), 600);
     await png.close();
-    // Preview on a light garment colour, 420 px tall at most.
+    // Preview on a garment colour, 420 px tall at most.
     const scale = Math.min(380 / doc.w, 420 / doc.h, 2);
     await page.setViewportSize({ width: 460, height: 500 });
-    await page.setContent(`<!doctype html><html><body style="margin:0;width:460px;height:500px;display:flex;align-items:center;justify-content:center;background:#e9e4d8"><div style="width:${(doc.w * scale).toFixed(0)}px;height:${(doc.h * scale).toFixed(0)}px">${doc.svg.replace(/width="[^"]+in" height="[^"]+in"/, 'width="100%" height="100%"')}</div></body></html>`);
+    await page.setContent(`<!doctype html><html><body style="margin:0;width:460px;height:500px;display:flex;align-items:center;justify-content:center;background:${garment}"><div style="width:${(doc.w * scale).toFixed(0)}px;height:${(doc.h * scale).toFixed(0)}px">${doc.svg.replace(/width="[^"]+in" height="[^"]+in"/, 'width="100%" height="100%"')}</div></body></html>`);
     await page.screenshot({ path: path.join(OUT, `apparel-${name}-1.jpg`), type: 'jpeg', quality: 88 });
     await page.close();
     console.log(name, `${(doc.w / IN).toFixed(2)} x ${(doc.h / IN).toFixed(2)} in`, art.tagCapIn ? `tagline caps ${art.tagCapIn.toFixed(2)} in` : '');

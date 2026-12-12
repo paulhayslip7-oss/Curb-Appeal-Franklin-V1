@@ -33,6 +33,14 @@ const ITEMS = [
     ink: 'Upload the PNG to the sweatshirt back, full back (about 11 × 13 in), centred about 4 in below the collar. Four inks: logo green, black, rust and cream (the Bernese). Made for a light-coloured sweatshirt.' },
 ];
 
+// White-logo copies of the apparel art, for dark garments (built alongside the green ones).
+ITEMS.push(...ITEMS.filter((it) => it.id.startsWith('apparel-')).map((it) => ({
+  ...it, id: `${it.id}-white`, title: `${it.title} · white logo`,
+  ink: it.id === 'apparel-sweatshirt-back'
+    ? 'The same back with the logo, Franklin line, services and contact line in white, for a dark sweatshirt. The Bernese keeps its black, rust and cream (four inks: white, black, rust, cream). Upload the PNG to the full back.'
+    : 'The same art with the logo in white, for dark colours (navy, charcoal, black, forest green). One colour: white. Upload the PNG.',
+})));
+
 const state = { campaign: 'franklin', offer: '' };
 try { Object.assign(state, JSON.parse(localStorage.getItem('ca_marketing') || '{}')); } catch { /* fresh */ }
 
