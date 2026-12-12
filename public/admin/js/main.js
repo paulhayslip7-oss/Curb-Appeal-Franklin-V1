@@ -9,7 +9,6 @@ import { notifications } from './pages/notifications.js';
 const NAV = [
   ['overview', 'Overview', 'overview'],
   ['notifications', 'Notifications', 'bell'],
-  ['notes', 'Scratch Notes', 'pen'],
   ['prospects', 'Prospects', 'prospects'],
   ['contacts', 'Contacts', 'contacts'],
   ['companies', 'Companies', 'companies'],
@@ -28,7 +27,6 @@ const NAV = [
 const PAGES = {
   overview: () => import('./pages/overview.js'),
   notifications: () => import('./pages/notifications.js'),
-  notes: () => import('./pages/notes.js'),
   prospects: () => import('./pages/records.js'),
   contacts: () => import('./pages/records.js'),
   companies: () => import('./pages/records.js'),
@@ -163,7 +161,6 @@ function counts() {
   const now = notifications(d).now;
   return {
     notifications: now,
-    notes: (d.notes || []).filter((n) => ['pending', 'review', 'failed'].includes(n.status)).length,
     bell: now,
     prospects: d.accounts.filter((a) => a.lifecycle === 'prospect').length,
     proposals: d.proposals.filter((p) => !p.archived && (p.status === 'draft' || OUTSTANDING.includes(p.status))).length,
@@ -196,7 +193,6 @@ function shell() {
     if (e.target.closest('[data-signout]')) { e.preventDefault(); await api('POST', '/api/auth/logout'); location.hash = ''; showLogin('Signed out.'); }
     const q = e.target.closest('[data-quick]');
     if (q) popMenu(q, [
-      { label: 'Scratch note', icon: 'pen', run: () => { location.hash = '#/notes'; setTimeout(() => document.getElementById('ntext')?.focus(), 300); } },
       { label: 'Voice note', icon: 'chat', run: () => openVoice({ accountId: location.hash.match(/^#\/accounts\/([^/?]+)/)?.[1] }) },
       { label: 'Prospect', icon: 'prospects', run: newProspect },
       { label: 'Contact', icon: 'contacts', run: () => editRecord('contacts') },
@@ -243,9 +239,36 @@ function paintNav(route) {
   for (const [k, v] of Object.entries(c)) { const el = $(`[data-count="${k}"]`); if (el) { el.textContent = v || ''; el.classList.toggle('hot', (k === 'notifications' || k === 'bell') && v > 0); } }
 }
 
+// ---------- updates ----------
+// A tab opened before a deploy still holds the old files; mixing them with new
+// ones breaks pages. Each deploy writes /admin/version.txt: when it changes,
+// reload (form drafts are kept in this browser, so nothing typed is lost).
+let siteVersion = null;
+let lastCheck = 0;
+const anyModalOpen = () => Boolean(document.querySelector('.modal-back'));
+async function newVersionOut() {
+  if (Date.now() - lastCheck < 30_000) return false;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(`/admin/version.txt?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return false;
+    const v = (await r.text()).trim();
+    if (!siteVersion) { siteVersion = v; return false; }
+    return v !== siteVersion;
+  } catch { return false; }
+}
+const STALE = /does not provide an export|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+function reloadForUpdate() {
+  try { if (Date.now() - Number(sessionStorage.getItem('ca_reloaded') || 0) < 20_000) return false; sessionStorage.setItem('ca_reloaded', String(Date.now())); } catch { /* */ }
+  location.reload();
+  return true;
+}
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !anyModalOpen() && await newVersionOut()) reloadForUpdate(); });
+
 // ---------- routing ----------
 let cleanup = null;
 async function route() {
+  if (!anyModalOpen() && await newVersionOut() && reloadForUpdate()) return;
   const hash = location.hash.replace(/^#\/?/, '');
   const [pathPart, query = ''] = hash.split('?');
   const [name = 'overview', ...rest] = pathPart.split('/').filter(Boolean);
@@ -264,7 +287,9 @@ async function route() {
     document.title = `${h ? h.textContent : 'Admin'} — Curb Appeal`;
   } catch (err) {
     console.error(err);
-    el.innerHTML = `<div class="panel"><div class="empty"><strong>Something went wrong loading this page.</strong>${esc(err.message)}</div></div>`;
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });
+    if (STALE.test(err.message || '') && reloadForUpdate()) { el.innerHTML = '<div class="panel"><div class="empty"><strong>The admin was just updated. Reloading…</strong></div></div>'; return; }
+    el.innerHTML = `<div class="panel"><div class="empty"><strong>Something went wrong loading this page.</strong>${esc(err.message)}<div style="margin-top:12px"><button class="btn" data-reload>Reload the page</button></div><div class="small muted" style="margin-top:8px">Anything you saved is safe. Unsaved form entries are kept as drafts.</div></div></div>`;
   }
 }
 
@@ -279,7 +304,6 @@ async function start() {
   loadIntegrations().catch(() => {});
   shell();
   window.addEventListener('hashchange', route);
-  window.addEventListener('ca:counts', () => paintNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'overview'));
   window.addEventListener('ca:data', () => { paintNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'overview'); route(); });
   if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/overview';
   else route();

@@ -1,6 +1,7 @@
 [build]
   publish = "public"
-  command = "echo 'No build step'"
+  # Stamp each deploy so an admin tab opened before it knows to reload itself.
+  command = "echo ${COMMIT_REF:-dev}-${DEPLOY_ID:-0} > public/admin/version.txt"
 
 [functions]
   directory = "netlify/functions"
@@ -20,6 +21,11 @@
     X-Frame-Options = "DENY"
     Cache-Control = "no-cache"
     Content-Security-Policy = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' blob:; object-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+[[headers]]
+  for = "/admin/version.txt"
+  [headers.values]
+    Cache-Control = "no-store"
 
 [[headers]]
   for = "/admin.html"

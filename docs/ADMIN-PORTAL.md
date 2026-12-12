@@ -85,24 +85,6 @@ A password set in the portal belongs to the email it was set for, so changing `A
 - The page shows the year's total, this month, sales tax paid, missing receipts, totals by category and by month, and the full ledger with search and filters. *Export CSV* downloads every expense for a CPA or spreadsheet.
 - Expenses stay on their own page; they do not change revenue figures elsewhere in the portal.
 
-## Scratch notes (AI)
-
-**Scratch Notes** in the sidebar is the fastest way to get estimate notes into the CRM. Type, paste or dictate notes the way you would text yourself; one note can cover several customers. Then choose **Sort with AI**. Claude (`claude-opus-5-5`) splits the note into one update per customer:
-
-- It matches existing customers by name, street or contact. Anyone new becomes a new customer: a household is named "<Last name> Residence" and gets a Prospect deal.
-- It writes a clean note for each customer's record.
-- It adds any contact, phone number or address you wrote.
-- It creates follow-up tasks with real dates ("call back Fri" becomes the right date).
-- It sets the stage (Prospect, Verbal Yes, Confirmed, or No with the reason) and the monthly price you quoted.
-
-Every update is shown for review first. You can change the customer, stage, date, price or tasks, or untick an update, before **Save to CRM**. If Claude is unsure, for example two customers could match, it asks. Type the answer and it re-sorts the note.
-
-- Nothing is invented: prices, phone numbers, emails and dates come only from what you wrote. Every customer id is checked against the database before anything is saved.
-- A note is saved the moment you send it. If sorting fails or times out, it stays under *To review* with **Try again**. The 15-minute background job also retries it.
-- Notes waiting for review show in **Notifications** and as a count beside *Scratch Notes*.
-- **Email notes in.** Go to *Settings → Integrations → Email notes in* and choose *Create my private URL*. Then create a free inbound address with Postmark Inbound, CloudMailin or Mailgun Routes, and paste the URL as its webhook (JSON). Notes you send or forward to that address from your own email (the owner, notification or business address) are sorted on arrival and wait for review. Mail from anyone else is ignored. *Make a new URL* turns off the old one.
-- Needs `ANTHROPIC_API_KEY` in Netlify. Each note sends the note text and a compact customer list (names, contacts, stages, first address) to Anthropic's API, and costs a few cents.
-
 ## Voice notes (phone app)
 
 Install the portal on your phone: open `https://curbappealfranklin.com/admin/` in Safari, sign in, tap **Share → Add to Home Screen**. It opens full screen like an app; long-pressing the icon (Android) offers a *Voice note* shortcut.
@@ -126,6 +108,11 @@ Artwork is the website's hero illustrations and the About photos (`src/crm/marke
 The 3.5 × 8.5 in *Franklin neighbor quote* door hanger is a fixed design rather than a generated one. The front is an instant quote: a monthly blank for basic lawn servicing (weekly mow, edge, blow; March through November, weather permitting), or a monthly blank for Proactive Year-Round Care with its services listed. The back has the family photo, Paul's Franklin story and his phone number. Its source is HTML in `brand/door-hangers/`; the print-shop PDF (with bleed), the guide PDF (with the hole and slit), one PNG per side for Vistaprint's upload (300 dpi, 3.75 × 8.75 in with 1/8 in bleed, laid out for Vistaprint's keyhole die-cut) and the previews live in `public/admin/marketing/`. After editing it, rebuild them with `node scripts/render-door-hangers.cjs` (needs Playwright with Chromium). It does not change with the campaign, offer line or Settings, so the phone number is written into the HTML.
 
 *Apparel* cards hold the Custom Ink art: the traditional logo (with Franklin · Brentwood · Nashville) for a quarter zip (left chest, 4 in, embroidery) and a sweatshirt left chest (3.75 in, screen print), the logo with Franklin, TN for a hat front (4 in, embroidery) and a sweatshirt back (11 in: the Bernese over the script logo, Franklin · Brentwood · Nashville, the services and contact line). Each comes as a transparent 600 dpi PNG (what Custom Ink's uploader takes most reliably) and a vector PDF, both at actual size, every letter converted to outlines and only solid colours (logo green #1C4229; the back adds black, rust and cream for the dog). Every design also has a white-logo copy for dark garments (`-white` files). Rebuild them with `node scripts/render-apparel.cjs`; it also writes the SVG sources to `brand/apparel/`.
+
+## Drafts and updates
+
+- **Every form keeps what you type.** New prospect, new or edited records, activities and new quotes are saved as a draft in your browser while you type. If the form closes, an error appears or the page reloads, reopen the same form: it shows "Restored what you typed" with a *Start over* option. A draft is cleared once the form saves, and drafts older than 14 days are dropped. If saving a new prospect fails partway, press Save again: steps that already saved are not repeated, so no duplicates are created.
+- **Old tabs update themselves.** Each deploy writes `/admin/version.txt`. When the admin is open in a tab from before a deploy, it reloads itself the next time you switch pages or return to the tab, and drafts carry over. If a page still fails to load because of an update, it reloads automatically.
 
 ## Estimate follow-ups
 

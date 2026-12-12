@@ -102,8 +102,8 @@ export async function editRecord(coll, rec = {}, extra = {}) {
     const body = clean({ ...extra, ...v });
     const r = rec.id ? await api('PATCH', `/api/crm/c/${coll}/${rec.id}`, body) : await api('POST', `/api/crm/c/${coll}`, body);
     return r.record;
-  }, { wide: true, onOpen: linkMarket });
-  if (saved) { await reload(); toast('Saved'); }
+  }, { wide: true, onOpen: linkMarket, draft: `${coll}:${rec.id || `new:${extra.accountId || ''}`}` });
+  if (saved) { await reload().catch(() => {}); toast('Saved'); }
   return saved;
 }
 
@@ -137,15 +137,17 @@ export async function newProspect() {
     { name: 'notes', label: 'Notes', type: 'textarea', span: 'full' },
   ];
   let confirmedDupes = false;
+  // Steps already saved, so pressing Save again after an error continues instead of duplicating.
+  const done = { account: null, contact: false, property: null, deal: false };
   const acc = await modal({
-    title: 'New prospect', wide: true, submit: 'Create prospect',
+    title: 'New prospect', wide: true, submit: 'Create prospect', draft: 'prospect:new',
     body: `<div id="dupes"></div>${fieldsHtml(fields, 2)}`,
     onOpen: linkMarket,
     onSubmit: async (form) => {
       const v = readFields(form, fields);
       const name = v.company || `${v.firstName} ${v.lastName}`.trim();
       if (!name) throw new Error('Enter a company name or a contact name.');
-      if (!confirmedDupes) {
+      if (!confirmedDupes && !done.account) {
         const { matches } = await api('POST', '/api/crm/duplicates', { email: v.email, phone: v.phone, company: v.company, address: v.address });
         if (matches.length) {
           confirmedDupes = true;
@@ -155,15 +157,15 @@ export async function newProspect() {
         }
       }
       const market = v.market || (['Franklin', 'Brentwood', 'Nashville'].find((m) => m.toLowerCase() === v.city.toLowerCase()) || '');
-      const a = (await api('POST', '/api/crm/c/accounts', clean({ name, kind: v.kind, lifecycle: 'prospect', market, neighborhoodId: v.neighborhoodId, source: v.source, notes: v.notes, servicesOfInterest: v.services, nextFollowUp: v.nextFollowUp, email: v.company ? '' : v.email, phone: v.company ? '' : v.phone }))).record;
-      if (v.firstName || v.lastName || v.email) await api('POST', '/api/crm/c/contacts', clean({ firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone, title: v.title, preferred: v.preferred, accountId: a.id, decisionMaker: true }));
-      let prop = null;
-      if (v.address) prop = (await api('POST', '/api/crm/c/properties', clean({ accountId: a.id, address: v.address, city: v.city, state: 'TN', zip: v.zip, market, neighborhoodId: v.neighborhoodId, classification: v.kind }))).record;
-      await api('POST', '/api/crm/c/deals', clean({ name: `${name} — ${v.kind === 'commercial' ? 'Commercial' : 'Residential'} Property Maintenance`, accountId: a.id, stageId: v.stageId, monthlyCents: v.monthlyCents, services: v.services, source: v.source, nextFollowUp: v.nextFollowUp, propertyIds: prop ? [prop.id] : [] }));
+      const a = done.account || (done.account = (await api('POST', '/api/crm/c/accounts', clean({ name, kind: v.kind, lifecycle: 'prospect', market, neighborhoodId: v.neighborhoodId, source: v.source, notes: v.notes, servicesOfInterest: v.services, nextFollowUp: v.nextFollowUp, email: v.company ? '' : v.email, phone: v.company ? '' : v.phone }))).record);
+      if (!done.contact && (v.firstName || v.lastName || v.email)) done.contact = await api('POST', '/api/crm/c/contacts', clean({ firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone, title: v.title, preferred: v.preferred, accountId: a.id, decisionMaker: true }));
+      let prop = done.property;
+      if (v.address && !prop) prop = done.property = (await api('POST', '/api/crm/c/properties', clean({ accountId: a.id, address: v.address, city: v.city, state: 'TN', zip: v.zip, market, neighborhoodId: v.neighborhoodId, classification: v.kind }))).record;
+      if (!done.deal) done.deal = await api('POST', '/api/crm/c/deals', clean({ name: `${name} — ${v.kind === 'commercial' ? 'Commercial' : 'Residential'} Property Maintenance`, accountId: a.id, stageId: v.stageId, monthlyCents: v.monthlyCents, services: v.services, source: v.source, nextFollowUp: v.nextFollowUp, propertyIds: prop ? [prop.id] : [] }));
       return a;
     },
   });
-  if (acc) { await reload(); toast('Prospect created'); location.hash = `#/accounts/${acc.id}`; }
+  if (acc) { await reload().catch(() => {}); toast('Prospect created'); location.hash = `#/accounts/${acc.id}`; }
 }
 
 export async function logActivity(ctx = {}) {
@@ -180,8 +182,8 @@ export async function logActivity(ctx = {}) {
       if (ctx.dealId) await api('PATCH', `/api/crm/c/deals/${ctx.dealId}`, { nextFollowUp: v.followUp });
     }
     return true;
-  });
-  if (ok) { await reload(); toast('Activity logged'); }
+  }, { draft: `activity:${ctx.accountId || ''}` });
+  if (ok) { await reload().catch(() => {}); toast('Activity logged'); }
 }
 
 export async function newQuote(pre = {}) {
@@ -196,7 +198,7 @@ export async function newQuote(pre = {}) {
   const rec = await formModal('New quote / proposal', fields, async (v) => {
     if (!v.accountId && !v.newName) throw new Error('Choose a customer, or enter a new company name.');
     return (await api('POST', '/api/crm/proposals', { accountId: v.accountId || null, newAccount: v.accountId ? null : { name: v.newName, kind: v.newKind }, kind: v.kind, title: v.title, dealId: pre.dealId })).record;
-  }, { submit: 'Create draft' });
+  }, { submit: 'Create draft', draft: 'quote:new' });
   if (rec) { await reload(); location.hash = `#/proposals/${rec.id}`; }
 }
 

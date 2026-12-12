@@ -112,7 +112,26 @@ export function toast(text, bad = false) {
  * Opens a modal. `onSubmit(form, modalEl)` may return false to keep it open
  * or throw to show an error. Resolves with onSubmit's value, or null when closed.
  */
-export function modal({ title, body, submit = 'Save', cancel = 'Cancel', wide = false, xwide = false, onOpen, onSubmit, danger = false, footer = true }) {
+// Drafts: what is typed into a form is kept in this browser until it is saved,
+// so closing the form, an error or a page reload never loses it.
+const DRAFT_PREFIX = 'ca_draft:';
+const DRAFT_DAYS = 14;
+const draftStore = {
+  get(key) { try { const d = JSON.parse(localStorage.getItem(DRAFT_PREFIX + key) || 'null'); return d && Date.now() - d.at < DRAFT_DAYS * 864e5 ? d : null; } catch { return null; } },
+  set(key, values) { try { localStorage.setItem(DRAFT_PREFIX + key, JSON.stringify({ at: Date.now(), values })); } catch { /* private mode or full */ } },
+  clear(key) { try { localStorage.removeItem(DRAFT_PREFIX + key); } catch { /* */ } },
+};
+const formValues = (form) => Object.fromEntries([...form.elements].filter((el) => el.name && el.type !== 'file' && el.type !== 'password' && el.type !== 'hidden').map((el) => [el.name, el.type === 'checkbox' ? el.checked : el.value]));
+const setFormValues = (form, values) => {
+  for (const el of form.elements) {
+    if (!el.name || !(el.name in values)) continue;
+    if (el.type === 'checkbox') el.checked = Boolean(values[el.name]);
+    else if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === values[el.name])) continue;
+    else el.value = values[el.name];
+  }
+};
+
+export function modal({ title, body, submit = 'Save', cancel = 'Cancel', wide = false, xwide = false, onOpen, onSubmit, danger = false, footer = true, draft = null }) {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'modal-back';
@@ -122,7 +141,7 @@ export function modal({ title, body, submit = 'Save', cancel = 'Cancel', wide = 
       ${footer ? `<div class="mf">${cancel ? `<button type="button" class="btn" data-close>${esc(cancel)}</button>` : ''}${submit ? `<button class="btn ${danger ? 'danger' : 'primary'}" type="submit">${esc(submit)}</button>` : ''}</div>` : ''}
     </form>`;
     const form = $('form', back);
-    const close = (v = null) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const close = (v = null) => { if (draft && v !== null && v !== false) draftStore.clear(draft); back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
@@ -137,11 +156,31 @@ export function modal({ title, body, submit = 'Save', cancel = 'Cancel', wide = 
         if (out === false) { if (btn) btn.disabled = false; return; }
         close(out);
       } catch (err) {
-        $('.err', form).textContent = err.message;
+        if (draft) draftStore.set(draft, formValues(form));
+        $('.err', form).textContent = `${err.message}${draft ? ' Your entries are kept: fix the problem and press Save again.' : ''}`;
         if (btn) btn.disabled = false;
       }
     });
     document.body.append(back);
+    if (draft) {
+      const blank = formValues(form);
+      const saved = draftStore.get(draft);
+      const changed = saved && Object.entries(saved.values).some(([k, v]) => v !== blank[k] && v !== '' && v !== false);
+      if (changed) {
+        setFormValues(form, saved.values);
+        const note = document.createElement('div');
+        note.className = 'draft-note';
+        note.innerHTML = `<span>Restored what you typed ${esc(new Date(saved.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. It wasn't saved yet.</span><button type="button" class="btn sm ghost" data-draft-clear>Start over</button>`;
+        $('.mb', form).prepend(note);
+        note.querySelector('[data-draft-clear]').addEventListener('click', () => { setFormValues(form, blank); draftStore.clear(draft); note.remove(); });
+      }
+      let t = null;
+      const keep = () => { clearTimeout(t); t = setTimeout(() => draftStore.set(draft, formValues(form)), 250); };
+      form.addEventListener('input', keep);
+      form.addEventListener('change', keep);
+      // Save right away on errors and when the page is hidden or closed.
+      window.addEventListener('pagehide', () => draftStore.set(draft, formValues(form)), { once: true });
+    }
     onOpen?.(form, close);
     ($('[autofocus]', form) || $('input:not([type=hidden]), select, textarea', form))?.focus();
   });
@@ -182,7 +221,7 @@ export function readFields(form, fields) {
   }
   return out;
 }
-export const formModal = (title, fields, onSave, opts = {}) => modal({ title, wide: opts.wide, body: (opts.before || '') + fieldsHtml(fields, opts.cols || 2) + (opts.after || ''), submit: opts.submit || 'Save', onOpen: opts.onOpen, onSubmit: async (form) => onSave(readFields(form, fields), form) });
+export const formModal = (title, fields, onSave, opts = {}) => modal({ title, wide: opts.wide, draft: opts.draft === undefined ? (/^New /.test(title) ? `form:${title}` : null) : opts.draft, body: (opts.before || '') + fieldsHtml(fields, opts.cols || 2) + (opts.after || ''), submit: opts.submit || 'Save', onOpen: opts.onOpen, onSubmit: async (form) => onSave(readFields(form, fields), form) });
 
 export function popMenu(anchor, items) {
   document.querySelector('.menu')?.remove();

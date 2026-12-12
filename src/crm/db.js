@@ -29,8 +29,8 @@ const MIGRATIONS = [
     });
     return { ...d, stages: DEFAULT_STAGES.map((s) => ({ ...s })), deals, schema: 3 };
   },
-  // 4: scratch notes sorted by AI (typed, dictated or emailed in)
-  (d) => ({ ...d, notes: d.notes || [], schema: 4 }),
+  // 4: no data change (a removed feature briefly used this version; kept so live data stays valid)
+  (d) => ({ ...d, schema: 4 }),
 ];
 
 function migrate(data) {
@@ -44,7 +44,7 @@ export class Conflict extends Error {}
 export function createDb(store) {
   const read = async () => {
     const { value, etag } = await store.getRev(KEY);
-    if (!value || value.schema !== SCHEMA) return transact((d) => d, { quiet: true }).then(() => read());
+    if (!value || (value.schema || 0) < SCHEMA) return transact((d) => d, { quiet: true }).then(() => read());
     return { data: value, etag };
   };
 
