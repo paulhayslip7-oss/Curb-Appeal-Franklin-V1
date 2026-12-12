@@ -22,6 +22,15 @@ const ITEMS = [
   { id: 'door-hanger-neighbor-quote', title: 'Door hanger: Franklin neighbor quote', size: '3.5 × 8.5 in · 2-sided', file: true, guides: true, vistaprint: true,
     note: 'Front: instant quote with a monthly blank for basic lawn servicing (weekly, March through November, weather permitting), or a monthly blank for Proactive Year-Round Care with its services listed. Back: your family photo and Franklin story, and how to reach you.',
     shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
+  // Apparel art for Custom Ink: vector PDFs at print size, built by scripts/render-apparel.cjs.
+  { id: 'apparel-quarter-zip-chest', title: 'Apparel: quarter zip (left chest)', size: '3.75 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
+    ink: 'Upload to the quarter zip, left chest, embroidery. One thread colour: logo green (#1C4229; ask for the closest match, about PMS 3435 C). Best on white, stone, light grey or other light colours.' },
+  { id: 'apparel-hat-front', title: 'Apparel: hat (front)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
+    ink: 'Upload to the hat front, embroidery. One thread colour: logo green (#1C4229). Fits a structured or unstructured cap front (about 4 × 1.6 in).' },
+  { id: 'apparel-sweatshirt-front', title: 'Apparel: sweatshirt front (left chest)', size: '3.5 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
+    ink: 'Upload to the sweatshirt front, left chest. One ink: logo green (#1C4229).' },
+  { id: 'apparel-sweatshirt-back', title: 'Apparel: sweatshirt back', size: '11 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
+    ink: 'Upload to the sweatshirt back, full back (about 11 × 13 in), centred about 4 in below the collar. Four inks: logo green, black, rust and cream (the Bernese). Made for a light-coloured sweatshirt.' },
 ];
 
 const state = { campaign: 'franklin', offer: '' };
@@ -46,7 +55,7 @@ export function render(el) {
         <div class="mk-prev mk-${it.id}"></div>
         <div class="bd stack small">
           <div class="row">
-            <a class="btn primary sm" data-dl="shop">${icon('pdf')}Print shop PDF</a>
+            <a class="btn primary sm" data-dl="shop">${icon('pdf')}${esc(it.btn || 'Print shop PDF')}</a>
             ${it.sheet ? '<a class="btn sm" data-dl="sheet">Home print sheet</a>' : ''}
             <a class="btn ghost sm" data-open target="_blank" rel="noopener">${icon('eye')}Open</a>
           </div>
@@ -55,7 +64,8 @@ export function render(el) {
             <a class="btn sm" href="/admin/marketing/${it.id}-vistaprint-back.png" download="Curb Appeal door hanger - Vistaprint BACK.png">Vistaprint back</a>
           </div>
           <div class="muted"><strong>Vistaprint:</strong> choose Door Hangers, 3.5 × 8.5 in, then upload your own design: the front file for the front, the back file for the back. Each is 300 dpi at 3.75 × 8.75 in with 1/8 in bleed (Vistaprint shows it as 3.74 × 8.74), laid out for Vistaprint's keyhole die-cut, which has the slit on the left of the front.</div>` : ''}
-          <div class="muted"><strong>Print shop:</strong> ${esc(it.shop)} Includes 0.125 in bleed.</div>
+          ${it.shop ? `<div class="muted"><strong>Print shop:</strong> ${esc(it.shop)} Includes 0.125 in bleed.</div>` : ''}
+          ${it.ink ? `<div class="muted"><strong>Custom Ink:</strong> ${esc(it.ink)}</div>` : ''}
           ${it.sheet ? `<div class="muted">${esc(it.sheet)}</div>` : ''}
           ${it.guides ? '<div class="muted"><strong>Open</strong> shows the hole and slit as the printer will cut them. They are not in the print file.</div>' : ''}
           ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ''}
@@ -75,7 +85,7 @@ export function render(el) {
       const it = ITEMS.find((x) => x.id === card.dataset.item);
       const base = it.campaign ? `${it.id}-${state.campaign}` : it.id;
       if (it.file) card.querySelector('.mk-prev').classList.add('mk-pair');
-      const pages = it.id === 'flyer' ? [1] : [1, 2];
+      const pages = it.pages || (it.id === 'flyer' ? [1] : [1, 2]);
       const prev = card.querySelector('.mk-prev');
       const html = pages.map((n) => `<img src="/admin/marketing/${base}-${n}.jpg" alt="${esc(it.title)} ${pages.length > 1 ? (n === 1 ? 'front' : 'back') : ''} preview" loading="lazy">`).join('')
         + (it.campaign && state.offer ? '<div class="mk-note">Open to see your offer line</div>' : '');
