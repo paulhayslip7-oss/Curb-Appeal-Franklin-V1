@@ -122,6 +122,10 @@ The 3.5 × 8.5 in *Franklin neighbor quote* door hanger is a fixed design rather
 
 *Apparel* cards hold the Custom Ink art: the traditional logo (with Franklin · Brentwood · Nashville) for a quarter zip (left chest, 4 in, embroidery) and a sweatshirt left chest (3.75 in, screen print), the logo with Franklin, TN for a hat front (4 in, embroidery) and a sweatshirt back (11 in: the Bernese over the script logo, Franklin · Brentwood · Nashville, the services and contact line). Each comes as a transparent 600 dpi PNG (what Custom Ink's uploader takes most reliably) and a vector PDF, both at actual size, every letter converted to outlines and only solid colours (logo green #1C4229; the back adds black, rust and cream for the dog). Every design also has a white-logo copy for dark garments (`-white` files). Rebuild them with `node scripts/render-apparel.cjs`; it also writes the SVG sources to `brand/apparel/`.
 
+## Quote numbers
+
+Quotes are numbered `CA-<year>-<number>`, continuing from 1894 (`QUOTE_START` in `src/crm/db.js`). When this started, drafts that had never been finalized were renumbered into the new sequence; finalized or sent quotes kept the number already on their PDF and link.
+
 ## Simple one-page quotes
 
 Every quote has a format, chosen when you create it (Simple is the default) and switchable at the top of the editor while it is a draft:

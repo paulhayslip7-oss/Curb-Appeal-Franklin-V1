@@ -9,7 +9,9 @@
 import { initialData, DEFAULT_STAGES, LEGACY_STAGES } from './seed.js';
 
 const KEY = 'crm/db';
-const SCHEMA = 4;
+const SCHEMA = 5;
+// Quote numbers continue from here (a fresh business shouldn't send quote #3).
+export const QUOTE_START = 1894;
 
 // Ordered migrations. Each takes the data at version n-1 and returns version n.
 const MIGRATIONS = [
@@ -31,6 +33,23 @@ const MIGRATIONS = [
   },
   // 4: no data change (a removed feature briefly used this version; kept so live data stays valid)
   (d) => ({ ...d, schema: 4 }),
+  // 5: quote numbers start at QUOTE_START. Quotes never finalized (no customer has
+  // seen their number) are renumbered into the new sequence; finalized ones keep theirs.
+  (d) => {
+    const counters = { ...(d.counters || {}) };
+    if ((counters.proposal || 0) >= QUOTE_START) return { ...d, schema: 5 };
+    counters.proposal = QUOTE_START - 1;
+    const order = (d.proposals || []).map((p, i) => [p, i]).sort(([a], [b]) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+    const renumber = new Map();
+    for (const [p] of order) {
+      const seen = p.link || (p.versions || []).some((v) => v.lockedAt) || p.status !== 'draft';
+      if (seen) continue;
+      counters.proposal++;
+      renumber.set(p.id, `CA-${(p.createdAt || new Date().toISOString()).slice(0, 4)}-${counters.proposal}`);
+    }
+    const proposals = (d.proposals || []).map((p) => (renumber.has(p.id) ? { ...p, number: renumber.get(p.id) } : p));
+    return { ...d, proposals, counters, schema: 5 };
+  },
 ];
 
 function migrate(data) {
