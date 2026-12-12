@@ -2,6 +2,7 @@
 // Marketing page):
 //   apparel-<name>.pdf   vector art at actual print size, transparent background,
 //                        all text converted to outlines, solid spot colours only
+//   apparel-<name>.png   the same art as a transparent 600 dpi PNG
 //   apparel-<name>-1.jpg preview on a light garment colour
 // Also writes the SVG sources to brand/apparel/.
 // Needs Playwright with Chromium. Run:  node scripts/render-apparel.cjs
@@ -14,6 +15,18 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'public', 'admin', 'marketing');
 const SRC = path.join(ROOT, 'brand', 'apparel');
 const IN = 72; // SVG user units are points
+
+/** Write a pHYs chunk so the PNG reports `dpi` (Chromium screenshots carry none). */
+function setPngDpi(file, dpi) {
+  const buf = fs.readFileSync(file);
+  const ppm = Math.round(dpi / 0.0254);
+  const data = Buffer.alloc(9); data.writeUInt32BE(ppm, 0); data.writeUInt32BE(ppm, 4); data[8] = 1;
+  const type = Buffer.from('pHYs');
+  const chunk = Buffer.alloc(21); chunk.writeUInt32BE(9, 0); type.copy(chunk, 4); data.copy(chunk, 8);
+  chunk.writeUInt32BE(require('node:zlib').crc32(Buffer.concat([type, data])) >>> 0, 17);
+  const ihdrEnd = 8 + 4 + 4 + 13 + 4; // signature, IHDR length, type, data, CRC
+  fs.writeFileSync(file, Buffer.concat([buf.subarray(0, ihdrEnd), chunk, buf.subarray(ihdrEnd)]));
+}
 
 // Ink colours (solid, no tints). Green is the logo green.
 const INK = { green: '#1c4229', black: '#1a1a1a', rust: '#b5652b', cream: '#f6f3ec' };
@@ -153,6 +166,12 @@ const svgDoc = (art, pad) => {
     const page = await browser.newPage();
     await page.setContent(html);
     await page.pdf({ path: path.join(OUT, `apparel-${name}.pdf`), width: `${(doc.w / IN).toFixed(4)}in`, height: `${(doc.h / IN).toFixed(4)}in`, printBackground: false, omitBackground: true });
+    // Transparent PNG at 600 dpi for uploaders that want an image (Custom Ink: 300 dpi or more, 20 MB max).
+    const png = await browser.newPage({ viewport: { width: Math.ceil(doc.w / IN * 96), height: Math.ceil(doc.h / IN * 96) }, deviceScaleFactor: 600 / 96 });
+    await png.setContent(`<!doctype html><html><head><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>${doc.svg}</body></html>`);
+    await (await png.$('svg')).screenshot({ path: path.join(OUT, `apparel-${name}.png`), omitBackground: true });
+    setPngDpi(path.join(OUT, `apparel-${name}.png`), 600);
+    await png.close();
     // Preview on a light garment colour, 420 px tall at most.
     const scale = Math.min(380 / doc.w, 420 / doc.h, 2);
     await page.setViewportSize({ width: 460, height: 500 });

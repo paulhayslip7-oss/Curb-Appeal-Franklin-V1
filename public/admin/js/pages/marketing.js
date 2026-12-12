@@ -23,14 +23,14 @@ const ITEMS = [
     note: 'Front: instant quote with a monthly blank for basic lawn servicing (weekly, March through November, weather permitting), or a monthly blank for Proactive Year-Round Care with its services listed. Back: your family photo and Franklin story, and how to reach you.',
     shop: '3.5 × 8.5 in, 14 pt matte or uncoated cardstock (writable), full color both sides, standard 1.25 in hole and slit die-cut.' },
   // Apparel art for Custom Ink: vector PDFs at print size, built by scripts/render-apparel.cjs.
-  { id: 'apparel-quarter-zip-chest', title: 'Apparel: quarter zip (left chest)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
-    ink: 'Upload to the quarter zip, left chest, embroidery. The traditional logo with Franklin · Brentwood · Nashville; that line is small (letters about 0.11 in), so ask Custom Ink to check it stitches cleanly. One thread colour: logo green (#1C4229; ask for the closest match, about PMS 3435 C). Best on white, stone, light grey or other light colours.' },
-  { id: 'apparel-hat-front', title: 'Apparel: hat (front)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Custom Ink PDF',
-    ink: 'Upload to the hat front, embroidery. One thread colour: logo green (#1C4229). Fits a structured or unstructured cap front (about 4 × 1.6 in).' },
-  { id: 'apparel-sweatshirt-front', title: 'Apparel: sweatshirt front (left chest)', size: '3.75 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
-    ink: 'Upload to the sweatshirt front, left chest. The traditional logo with Franklin · Brentwood · Nashville. One ink: logo green (#1C4229).' },
-  { id: 'apparel-sweatshirt-back', title: 'Apparel: sweatshirt back', size: '11 in wide · screen print', file: true, pages: [1], btn: 'Custom Ink PDF',
-    ink: 'Upload to the sweatshirt back, full back (about 11 × 13 in), centred about 4 in below the collar. Four inks: logo green, black, rust and cream (the Bernese). Made for a light-coloured sweatshirt.' },
+  { id: 'apparel-quarter-zip-chest', title: 'Apparel: quarter zip (left chest)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Vector PDF', png: true,
+    ink: 'Upload the PNG (600 dpi, transparent; the PDF is the same art as vector if they ask for it) to the quarter zip, left chest, embroidery. The traditional logo with Franklin · Brentwood · Nashville; that line is small (letters about 0.11 in), so ask Custom Ink to check it stitches cleanly. One thread colour: logo green (#1C4229; ask for the closest match, about PMS 3435 C). Best on white, stone, light grey or other light colours.' },
+  { id: 'apparel-hat-front', title: 'Apparel: hat (front)', size: '4 in wide · embroidery', file: true, pages: [1], btn: 'Vector PDF', png: true,
+    ink: 'Upload the PNG to the hat front, embroidery. One thread colour: logo green (#1C4229). Fits a structured or unstructured cap front (about 4 × 1.6 in).' },
+  { id: 'apparel-sweatshirt-front', title: 'Apparel: sweatshirt front (left chest)', size: '3.75 in wide · screen print', file: true, pages: [1], btn: 'Vector PDF', png: true,
+    ink: 'Upload the PNG to the sweatshirt front, left chest. The traditional logo with Franklin · Brentwood · Nashville. One ink: logo green (#1C4229).' },
+  { id: 'apparel-sweatshirt-back', title: 'Apparel: sweatshirt back', size: '11 in wide · screen print', file: true, pages: [1], btn: 'Vector PDF', png: true,
+    ink: 'Upload the PNG to the sweatshirt back, full back (about 11 × 13 in), centred about 4 in below the collar. Four inks: logo green, black, rust and cream (the Bernese). Made for a light-coloured sweatshirt.' },
 ];
 
 const state = { campaign: 'franklin', offer: '' };
@@ -55,7 +55,8 @@ export function render(el) {
         <div class="mk-prev mk-${it.id}"></div>
         <div class="bd stack small">
           <div class="row">
-            <a class="btn primary sm" data-dl="shop">${icon('pdf')}${esc(it.btn || 'Print shop PDF')}</a>
+            ${it.png ? `<a class="btn primary sm" href="/admin/marketing/${it.id}.png" download="${esc(it.title.replace('Apparel: ', 'Curb Appeal '))}.png">Custom Ink PNG</a>` : ''}
+            <a class="btn ${it.png ? '' : 'primary '}sm" data-dl="shop">${icon('pdf')}${esc(it.btn || 'Print shop PDF')}</a>
             ${it.sheet ? '<a class="btn sm" data-dl="sheet">Home print sheet</a>' : ''}
             <a class="btn ghost sm" data-open target="_blank" rel="noopener">${icon('eye')}Open</a>
           </div>
