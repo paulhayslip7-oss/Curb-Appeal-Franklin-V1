@@ -4,9 +4,11 @@ import { $, $$, api, esc, icon, toast, popMenu } from './ui.js';
 import { S, load, loadIntegrations, search, OUTSTANDING } from './state.js';
 import { editRecord, newProspect, newQuote } from './forms.js';
 import { openVoice, mountVoiceButton } from './voice.js';
+import { notifications } from './pages/notifications.js';
 
 const NAV = [
   ['overview', 'Overview', 'overview'],
+  ['notifications', 'Notifications', 'bell'],
   ['prospects', 'Prospects', 'prospects'],
   ['contacts', 'Contacts', 'contacts'],
   ['companies', 'Companies', 'companies'],
@@ -24,6 +26,7 @@ const NAV = [
 ];
 const PAGES = {
   overview: () => import('./pages/overview.js'),
+  notifications: () => import('./pages/notifications.js'),
   prospects: () => import('./pages/records.js'),
   contacts: () => import('./pages/records.js'),
   companies: () => import('./pages/records.js'),
@@ -155,7 +158,10 @@ function showReset(token) {
 // ---------- shell ----------
 function counts() {
   const d = S.data;
+  const now = notifications(d).now;
   return {
+    notifications: now,
+    bell: now,
     prospects: d.accounts.filter((a) => a.lifecycle === 'prospect').length,
     proposals: d.proposals.filter((p) => !p.archived && (p.status === 'draft' || OUTSTANDING.includes(p.status))).length,
     tasks: d.tasks.filter((t) => t.status === 'open' && t.due && t.due <= new Date().toISOString().slice(0, 10)).length,
@@ -174,6 +180,7 @@ function shell() {
         <button class="btn ghost icon menu-btn" data-menu aria-label="Menu">${icon('menu')}</button>
         <div class="search">${icon('search')}<input id="gsearch" type="search" placeholder="Search customers, contacts, properties, quotes…" autocomplete="off" aria-label="Search"><span class="kbd">/</span><div class="results" id="gresults" hidden></div></div>
         <div class="grow"></div>
+        <a class="btn ghost icon bell" href="#/notifications" aria-label="Notifications" title="Notifications">${icon('bell')}<span class="dot" data-count="bell"></span></a>
         <button class="btn primary" data-quick>${icon('plus')}<span class="qc-label">Create</span></button>
       </header>
       <main class="content" id="page" aria-live="polite"></main>
@@ -229,7 +236,7 @@ function shell() {
 function paintNav(route) {
   const c = counts();
   $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === route || (route === 'accounts' && a.dataset.nav === 'prospects')));
-  for (const [k, v] of Object.entries(c)) { const el = $(`[data-count="${k}"]`); if (el) el.textContent = v || ''; }
+  for (const [k, v] of Object.entries(c)) { const el = $(`[data-count="${k}"]`); if (el) { el.textContent = v || ''; el.classList.toggle('hot', (k === 'notifications' || k === 'bell') && v > 0); } }
 }
 
 // ---------- routing ----------

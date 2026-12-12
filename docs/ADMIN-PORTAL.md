@@ -117,7 +117,13 @@ The 3.5 × 8.5 in *Franklin neighbor quote* door hanger is a fixed design rather
    - **Verbal Yes**: replaces the reminder with "confirm start" in 2 days.
    - **Confirmed**: replaces it with "schedule first service" in 3 days.
    - **No**: asks which reason applies (price, another company, doing it themselves, timing, stopped responding, services we don't offer, other), plus optional details. Open follow-ups are cleared.
-4. Each morning after 7am Central, the follow-ups due that day (and any overdue) are emailed to the notification address in Settings. The email goes out once per day, and only when Resend is set up (`RESEND_API_KEY`, `EMAIL_FROM`). They also appear under *Tasks & Follow-Ups* and on the pipeline cards.
+4. **Notifications** (sidebar, and the bell at the top) shows a red count of what needs attention:
+   - follow-ups due today or overdue;
+   - estimates finalized more than a day ago but never marked sent;
+   - a week-ahead list;
+   - open deals with no next step.
+
+   Each item has **Call**, **Text**, **Snooze** (tomorrow, 3 days or next week) and **Done**. No email is sent.
 5. *Revenue & Reporting* shows **Why they said no** (a count by reason) and the most recent no's.
 
 ## Invoices and PDF export

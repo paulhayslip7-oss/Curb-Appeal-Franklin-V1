@@ -126,16 +126,20 @@ test('Verbal Yes replaces the estimate follow-up; No requires a reason and clear
   assert.equal(back.lostReasonCode, '');
 });
 
-test('Confirmed sets a "schedule first service" follow-up; the morning email lists what is due, once a day', async () => {
+test('Confirmed sets a "schedule first service" follow-up; snooze and done update the deal; no email is sent', async () => {
   await owner('POST', '/api/crm/deals/deal_b/stage', { stageId: 'confirmed', confirmUnsigned: true });
-  // make every automatic follow-up due today
-  await app.crm.db.transact((x) => { for (const t of x.tasks) if (t.auto && t.status === 'open') t.due = ctDate(0); });
-  const hourCt = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false })) % 24;
+  let d = await data();
+  const t = d.tasks.find((x) => x.dealId === 'deal_b' && x.auto && x.status === 'open');
+  assert.match(t.title, /schedule first service/i);
+  assert.equal(t.due, ctDate(3));
+  const sn = (await owner('POST', `/api/crm/tasks/${t.id}/snooze`, { days: 2 })).data.record;
+  assert.equal(sn.due, ctDate(5));
+  assert.equal((await data()).deals.find((x) => x.id === 'deal_b').nextFollowUp, ctDate(5));
+  assert.equal((await owner('POST', `/api/crm/tasks/${t.id}/snooze`, { days: 0 })).status, 400);
+  await owner('POST', `/api/crm/tasks/${t.id}/complete`, {});
+  assert.equal((await data()).deals.find((x) => x.id === 'deal_b').nextFollowUp, null);
+  // follow-ups due today never trigger an email
+  await app.crm.db.transact((x) => { for (const k of x.tasks) if (k.auto && k.status === 'open') k.due = ctDate(-1); });
   await app.crm.cron();
-  await app.crm.cron();
-  const digests = sent.filter((e) => /follow-up/.test(e.subject));
-  if (hourCt < 7) { assert.equal(digests.length, 0, 'nothing before 7am Central'); return; }
-  assert.equal(digests.length, 1, 'sent once per day');
-  assert.match(digests[0].text, /schedule first service/i);
-  assert.match(digests[0].text, /site\.test\/admin\/#\/tasks/);
+  assert.equal(sent.filter((e) => /follow-up/i.test(e.subject)).length, 0);
 });

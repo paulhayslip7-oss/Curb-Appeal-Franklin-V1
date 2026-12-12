@@ -60,6 +60,7 @@ const P = {
   pen: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
   copy: '<path d="M8 8h12v12H8zM4 16V4h12"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',

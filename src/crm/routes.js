@@ -510,6 +510,25 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       });
       return json({ settings: s });
     }],
+    ['POST', '/api/crm/tasks/:id/snooze', async (req, url, { id }) => {
+      const b = await body(req);
+      const days = Math.round(Number(b.days));
+      if (!(days >= 1 && days <= 60)) bad('Snooze between 1 and 60 days.');
+      const r = await db.transact((d) => {
+        const t = must(d, 'tasks', id, 'Task');
+        if (t.status !== 'open') bad('This task is already done.', 409);
+        const from = t.due && t.due > ctDate() ? t.due : ctDate();
+        const n = new Date(`${from}T12:00:00Z`);
+        n.setUTCDate(n.getUTCDate() + days);
+        const was = t.due;
+        t.due = n.toISOString().slice(0, 10);
+        t.history = [...(t.history || []), { at: nowIso(), action: `snoozed ${days}d` }];
+        const dl = t.dealId && find(d, 'deals', t.dealId);
+        if (dl && (t.auto || dl.nextFollowUp === was)) dl.nextFollowUp = t.due;
+        return t;
+      });
+      return json({ record: r });
+    }],
     ['POST', '/api/crm/tasks/:id/complete', async (req, url, { id }) => {
       const b = await body(req);
       const r = await db.transact((d) => {
@@ -519,6 +538,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         t.status = 'done';
         t.completedAt = nowIso();
         t.history = [...(t.history || []), { at: nowIso(), action: 'completed' }];
+        if (t.auto) { const dl = find(d, 'deals', t.dealId); if (dl && dl.nextFollowUp === t.due) dl.nextFollowUp = null; }
         if (t.repeat && t.due) {
           const n = new Date(`${t.due}T12:00:00Z`);
           ({ daily: () => n.setUTCDate(n.getUTCDate() + 1), weekly: () => n.setUTCDate(n.getUTCDate() + 7), monthly: () => n.setUTCMonth(n.getUTCMonth() + 1), quarterly: () => n.setUTCMonth(n.getUTCMonth() + 3), yearly: () => n.setUTCFullYear(n.getUTCFullYear() + 1) })[t.repeat]();
@@ -1327,18 +1347,6 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         if (!x.tasks.some((t) => t.agreementId === a.id && t.kind === 'renewal')) x.tasks.push({ id: newId('tsk'), title: `Renewal: ${acc?.name || 'customer'} (${a.name}) ends ${a.endDate}`, due: a.endDate, priority: 'high', status: 'open', kind: 'renewal', accountId: a.accountId, agreementId: a.id, createdAt: nowIso(), completedAt: null, notes: '', repeat: null });
       }
     });
-    // Morning follow-up digest to the owner (once a day, after 7am Central).
-    const hourCt = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false })) % 24;
-    if (hourCt >= 7) {
-      await db.transact((x) => {
-        const day = ctDate();
-        const due = x.tasks.filter((t) => t.status === 'open' && t.due && t.due <= day && (t.auto || t.kind === 'follow_up' || t.kind === 'proposal_follow_up'));
-        if (!due.length) return;
-        const base = env.SITE_URL || 'https://curbappealfranklin.com';
-        const items = due.sort((a, z) => a.due.localeCompare(z.due)).map((t) => ({ who: find(x, 'accounts', t.accountId)?.name || 'Customer', what: t.title.replace(/:\s*[^:]*$/, ''), due: t.due, overdue: t.due < day }));
-        queueEmail(x, { key: `followups:${day}`, to: x.settings.notifyEmail, template: 'followUpDigest', vars: { items, crmLink: `${base}/admin/#/tasks` } });
-      });
-    }
     await flushOutbox();
   }
 
