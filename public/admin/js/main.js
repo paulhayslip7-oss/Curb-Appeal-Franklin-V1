@@ -6,24 +6,52 @@ import { editRecord, newProspect, newQuote } from './forms.js';
 import { openVoice, mountVoiceButton } from './voice.js';
 import { notifications } from './pages/notifications.js';
 
-const NAV = [
-  ['overview', 'Overview', 'overview'],
-  ['notifications', 'Notifications', 'bell'],
-  ['prospects', 'Prospects', 'prospects'],
-  ['contacts', 'Contacts', 'contacts'],
-  ['companies', 'Companies', 'companies'],
-  ['properties', 'Properties', 'properties'],
-  ['pipeline', 'Sales Pipeline', 'pipeline'],
-  ['proposals', 'Quotes & Proposals', 'proposals'],
-  ['contracts', 'Contracts', 'contracts'],
-  ['customers', 'Active Customers', 'customers'],
-  ['tasks', 'Tasks & Follow-Ups', 'tasks'],
-  ['services', 'Service Catalog', 'services'],
-  ['reports', 'Revenue & Reporting', 'reports'],
-  ['expenses', 'Expenses', 'expenses'],
-  ['marketing', 'Marketing', 'marketing'],
-  ['settings', 'Settings', 'settings'],
+// Sidebar sections. The first group has no heading; the rest can be folded.
+const NAV_GROUPS = [
+  ['', [
+    ['overview', 'Overview', 'overview'],
+    ['notifications', 'Notifications', 'bell'],
+  ]],
+  ['Sales', [
+    ['prospects', 'Prospects', 'prospects'],
+    ['pipeline', 'Sales Pipeline', 'pipeline'],
+    ['proposals', 'Quotes & Proposals', 'proposals'],
+    ['contracts', 'Contracts', 'contracts'],
+  ]],
+  ['Clients', [
+    ['customers', 'Active Customers', 'customers'],
+    ['companies', 'Companies', 'companies'],
+    ['contacts', 'Contacts', 'contacts'],
+    ['properties', 'Properties', 'properties'],
+  ]],
+  ['Operations', [
+    ['tasks', 'Tasks & Follow-Ups', 'tasks'],
+    ['services', 'Service Catalog', 'services'],
+  ]],
+  ['Finance', [
+    ['reports', 'Revenue & Reporting', 'reports'],
+    ['expenses', 'Expenses', 'expenses'],
+  ]],
+  ['Marketing', [
+    ['marketing', 'Marketing Materials', 'marketing'],
+  ]],
+  ['Admin', [
+    ['settings', 'Settings', 'settings'],
+  ]],
 ];
+const NAV = NAV_GROUPS.flatMap(([, items]) => items);
+const NAV_FOLD_KEY = 'ca_nav_folded';
+const folded = () => { try { return new Set(JSON.parse(localStorage.getItem(NAV_FOLD_KEY) || '[]')); } catch { return new Set(); } };
+function navHtml() {
+  const f = folded();
+  return NAV_GROUPS.map(([g, items]) => {
+    const links = items.map(([k, label, ic]) => `<a href="#/${k}" data-nav="${k}">${icon(ic)}<span>${label}</span><span class="count" data-count="${k}"></span></a>`).join('');
+    if (!g) return `<div class="nav-group">${links}</div>`;
+    const id = g.toLowerCase();
+    return `<div class="nav-group${f.has(id) ? ' folded' : ''}" data-group="${id}"><button type="button" class="nav-h" data-fold="${id}" aria-expanded="${!f.has(id)}"><span>${g}</span><span class="count" data-gcount="${id}"></span><span class="chev" aria-hidden="true"></span></button><div class="nav-items">${links}</div></div>`;
+  }).join('');
+}
+
 const PAGES = {
   overview: () => import('./pages/overview.js'),
   notifications: () => import('./pages/notifications.js'),
@@ -172,7 +200,7 @@ function shell() {
   app.innerHTML = `<div class="shell">
     <aside class="side" id="side">
       <a class="brand" href="#/overview" aria-label="Curb Appeal admin home">${brand}</a>
-      <nav class="nav" aria-label="Main">${NAV.map(([k, label, ic]) => `${k === 'settings' ? '<div class="sep"></div>' : ''}<a href="#/${k}" data-nav="${k}">${icon(ic)}<span>${label}</span><span class="count" data-count="${k}"></span></a>`).join('')}</nav>
+      <nav class="nav" aria-label="Main">${navHtml()}</nav>
       <div class="side-foot"><a href="/" target="_blank" rel="noopener">View website ↗</a><br><a href="/admin.html">Residential estimates (classic)</a><br><a href="#" data-signout>Sign out</a></div>
     </aside>
     <div class="main">
@@ -190,6 +218,13 @@ function shell() {
   app.addEventListener('click', async (e) => {
     if (e.target.closest('[data-menu]')) side.classList.toggle('open');
     else if (e.target.closest('.nav a')) side.classList.remove('open');
+    const fold = e.target.closest('[data-fold]');
+    if (fold) {
+      const f = folded(); const id = fold.dataset.fold;
+      if (f.has(id)) f.delete(id); else f.add(id);
+      try { localStorage.setItem(NAV_FOLD_KEY, JSON.stringify([...f])); } catch { /* private mode */ }
+      const grp = fold.closest('.nav-group'); grp.classList.toggle('folded', f.has(id)); fold.setAttribute('aria-expanded', String(!f.has(id)));
+    }
     if (e.target.closest('[data-signout]')) { e.preventDefault(); await api('POST', '/api/auth/logout'); location.hash = ''; showLogin('Signed out.'); }
     const q = e.target.closest('[data-quick]');
     if (q) popMenu(q, [
@@ -237,6 +272,14 @@ function paintNav(route) {
   const c = counts();
   $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === route || (route === 'accounts' && a.dataset.nav === 'prospects')));
   for (const [k, v] of Object.entries(c)) { const el = $(`[data-count="${k}"]`); if (el) { el.textContent = v || ''; el.classList.toggle('hot', (k === 'notifications' || k === 'bell') && v > 0); } }
+  // A folded section still shows what's inside it, and opens itself for the page you're on.
+  for (const [g, items] of NAV_GROUPS) {
+    if (!g) continue;
+    const id = g.toLowerCase();
+    const el = $(`[data-gcount="${id}"]`);
+    if (el) el.textContent = items.reduce((n, [k]) => n + (Number(c[k]) || 0), 0) || '';
+    if (items.some(([k]) => k === route || (route === 'accounts' && k === 'prospects'))) $(`[data-group="${id}"]`)?.classList.remove('folded');
+  }
 }
 
 // ---------- updates ----------

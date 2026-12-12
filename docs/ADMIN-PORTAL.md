@@ -2,6 +2,19 @@
 
 The private business portal lives at **/admin** (curbappealfranklin.com/admin). Customers open proposals at **/proposal/&lt;secure-link&gt;**. The public website is unchanged; the older residential estimate console is still at `/admin.html` ("Residential estimates (classic)" in the portal sidebar).
 
+## Sidebar
+
+Overview and Notifications sit at the top. Everything else is grouped:
+
+- **Sales:** Prospects, Sales Pipeline, Quotes & Proposals, Contracts
+- **Clients:** Active Customers, Companies, Contacts, Properties
+- **Operations:** Tasks & Follow-Ups, Service Catalog
+- **Finance:** Revenue & Reporting, Expenses
+- **Marketing:** Marketing Materials
+- **Admin:** Settings
+
+Click a section heading to fold it away. A folded section shows the total of its counts, the browser remembers what you folded, and a section opens again when you go to one of its pages. The groups are set in `NAV_GROUPS` at the top of `public/admin/js/main.js`.
+
 ## How it is built
 
 It extends the existing site instead of replacing it: plain HTML/CSS/JavaScript in `public/`, one Node API (`src/app.js`) that runs as a Netlify Function, and Netlify Blobs for storage. No new paid services.

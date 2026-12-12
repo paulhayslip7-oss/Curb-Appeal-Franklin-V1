@@ -48,6 +48,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nav .ic { width: 16px; height: 16px; flex: none; color: #8fa092; }
 .nav .count { margin-left: auto; font-size: 11px; color: #8fa092; font-variant-numeric: tabular-nums; }
 .nav .sep { height: 1px; background: rgba(255,255,255,.08); margin: 8px 6px; }
+.nav-group + .nav-group { margin-top: 6px; }
+.nav-h { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; cursor: pointer; padding: 8px 10px 4px; color: #8fa092; font: inherit; font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; text-align: left; }
+.nav-h:hover { color: #d9c391; }
+.nav-h .count { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: 0; opacity: 0; }
+.nav-h .chev { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin: -3px 2px 0 0; transition: transform .15s; }
+.nav-group.folded .nav-h .chev { transform: rotate(-45deg); margin-top: 0; }
+.nav-group.folded .nav-h .count { opacity: 1; }
+.nav-group.folded .nav-items { display: none; }
 .side-foot { padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; }
 .side-foot a { color: #9fb0a2; }
 .main { min-width: 0; display: flex; flex-direction: column; }
@@ -182,6 +190,8 @@ table.t { width: 100%; border-collapse: collapse; }
 .card .meta { display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--faint); }
 .card .svc { font-size: 11px; color: var(--ink2); margin-top: 4px; }
 .card select { margin-top: 6px; display: none; }
+/* Touch screens (tablets too) can't rely on drag and drop: always show the stage menu. */
+@media (pointer: coarse), (hover: none) { .card select { display: block; } }
 .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; }
 .seg button { border: 0; background: #fff; padding: 0 11px; height: 30px; cursor: pointer; font-size: 12.5px; }
 .seg button + button { border-left: 1px solid var(--line2); }
