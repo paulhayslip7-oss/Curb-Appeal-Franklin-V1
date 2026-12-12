@@ -203,8 +203,8 @@ function builder(el, id) {
         ${!locked ? (blockers.length ? `<div><div class="flabel">Needed before sending</div><ul class="blockers">${blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>` : '<div class="okline">✓ Ready to finalize</div>') : ''}
         ${!locked ? `<button class="btn primary" style="width:100%;justify-content:center" data-act="finalize"${blockers.length ? ' disabled' : ''}>${icon('lock')}Finalize &amp; create customer link</button>` : ''}
         ${locked && link && p.status !== 'void' ? `<div><div class="flabel">Customer link${p.link.revokedAt ? ' (revoked)' : ''}</div><div class="linkbox"><input class="in" readonly value="${esc(link)}" id="plink"><button class="btn icon" title="Copy" data-act="copy">${icon('copy')}</button><a class="btn icon" title="Open" href="${esc(link)}" target="_blank" rel="noopener">${icon('eye')}</a></div><div class="small faint" style="margin-top:3px">${p.link.revokedAt ? 'This link no longer works.' : `Expires ${esc(fmtDate(p.link.expiresAt))}`}</div></div>` : ''}
-        ${locked && p.status !== 'signed' && p.status !== 'void' ? `<div class="row"><button class="btn primary" data-act="email">${icon('send')}Email to customer</button><button class="btn" data-act="mark-sent">Mark as sent</button></div>` : ''}
-        <div class="row"><button class="btn" data-act="preview">${icon('eye')}Preview PDF</button><button class="btn" data-act="download">${icon('pdf')}${locked ? 'Export PDF' : 'Download draft'}</button>${p.status === 'signed' ? `<button class="btn" data-act="signed-doc">${icon('pdf')}Export signed PDF</button>` : ''}<button class="btn icon" data-act="more" title="More">⋯</button></div>
+        <div class="row"><button class="btn${locked ? ' primary' : ''}" data-act="download">${icon('pdf')}${locked ? 'Download estimate PDF' : 'Download draft'}</button><button class="btn" data-act="preview">${icon('eye')}Preview PDF</button>${p.status === 'signed' ? `<button class="btn" data-act="signed-doc">${icon('pdf')}Export signed PDF</button>` : ''}<button class="btn icon" data-act="more" title="More">⋯</button></div>
+        ${locked && p.status !== 'void' ? sentBox(p) : ''}
         ${locked && p.status !== 'signed' && p.status !== 'void' ? `<button class="btn" data-act="revise">${icon('pen')}Revise (new version)</button>` : ''}
       </div></div>
       <div class="panel"><div class="hd"><h2>Investment</h2></div><div class="bd"><div class="totals">
@@ -354,6 +354,14 @@ function builder(el, id) {
     }
   });
 
+  function sentBox(p) {
+    const on = Boolean(p.sentAt);
+    const when = on ? new Date(p.sentAt).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const deal = get('deals', p.dealId);
+    const fu = deal?.nextFollowUp ? `Follow up ${esc(fmtDate(deal.nextFollowUp))}` : '';
+    return `<button type="button" class="sentbox${on ? ' on' : ''}" data-act="sent-toggle"${p.status === 'signed' ? ' disabled' : ''} aria-pressed="${on}"><span class="ck" aria-hidden="true">${on ? '✓' : ''}</span><span><strong>Sent to customer</strong><span class="small muted">${on ? `${esc(when)}${fu ? ` · ${fu}` : ''}` : 'Check after you send the PDF. A follow-up reminder is set for 3 days later.'}</span></span></button>`;
+  }
+
   async function action(act, btn) {
     if (act === 'copy') { await navigator.clipboard.writeText($('#plink', el).value).catch(() => {}); toast('Link copied'); return; }
     if (act === 'preview') { await save(); return modal({ title: `Preview: ${p.number}`, xwide: true, submit: '', cancel: 'Close', body: `<iframe class="pdf" title="Proposal PDF preview" src="/api/crm/proposals/${p.id}/pdf?version=${v.n}&t=${Date.now()}"></iframe>` }); }
@@ -369,7 +377,13 @@ function builder(el, id) {
       toast('Finalized. Copy the link or email it to the customer.');
       return refreshRecord();
     }
-    if (act === 'mark-sent') { await api('POST', `/api/crm/proposals/${p.id}/mark-sent`); toast('Marked as sent'); return refreshRecord(); }
+    if (act === 'mark-sent') { await api('POST', `/api/crm/proposals/${p.id}/mark-sent`); toast('Marked sent — follow-up reminder set'); return refreshRecord(); }
+    if (act === 'sent-toggle') {
+      btn.disabled = true;
+      if (p.sentAt) { await api('POST', `/api/crm/proposals/${p.id}/unmark-sent`); toast('Unchecked'); }
+      else { await api('POST', `/api/crm/proposals/${p.id}/mark-sent`); toast('Logged as sent — follow-up reminder set'); }
+      return refreshRecord();
+    }
     if (act === 'email') return emailModal();
     if (act === 'revise') {
       const r = await modal({ title: 'Create a revised version', body: `<p style="margin-top:0">Version ${v.n} stays on record but is superseded. ${p.envelope?.id && !['voided', 'declined', 'completed'].includes(p.envelope.status) ? '<strong>The open DocuSign envelope will be voided.</strong> ' : ''}The customer link shows that the proposal is being updated until you finalize the new version.</p><label class="f"><span>Reason (internal)</span><input class="in" name="reason" placeholder="e.g. Customer asked to add pressure washing"></label>`, submit: 'Create revision', onSubmit: async (f) => api('POST', `/api/crm/proposals/${p.id}/revise`, { reason: f.elements.reason.value }) });

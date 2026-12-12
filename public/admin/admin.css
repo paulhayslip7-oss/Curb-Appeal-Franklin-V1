@@ -164,7 +164,7 @@ table.t { width: 100%; border-collapse: collapse; }
 
 /* ---------- kanban ---------- */
 .board { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
-.col { flex: 0 0 262px; background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; max-height: calc(100vh - 190px); }
+.col { flex: 1 1 220px; min-width: 220px; max-width: 340px; background: var(--ivory); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; max-height: calc(100vh - 190px); }
 .col .ch { padding: 9px 11px 8px; border-bottom: 1px solid var(--line); }
 .col .ch .nm { font-weight: 600; font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
 .col .ch .nm .cnt { color: var(--faint); font-weight: 500; }
@@ -323,3 +323,13 @@ iframe.mail { width: 100%; height: 60vh; border: 1px solid var(--line); border-r
 .mk-prev.mk-business-card img { max-height: calc(50% - 6px); }
 .mk-note { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--ink2); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 3px; }
 .mk-card .row .btn { text-decoration: none; }
+
+/* "Sent to customer" checkbox on the estimate page */
+.sentbox{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--paper,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit}
+.sentbox:hover{border-color:#1c4229}
+.sentbox .ck{flex:none;width:20px;height:20px;border:2px solid #1c4229;border-radius:4px;display:grid;place-items:center;font-weight:700;color:#fff;margin-top:1px}
+.sentbox.on{background:#eef4ef;border-color:#1c4229}
+.sentbox.on .ck{background:#1c4229}
+.sentbox > span:last-child{display:flex;flex-direction:column;gap:2px}
+.sentbox[disabled]{cursor:default;opacity:.85}
+.lost-why{color:#8a3b2a;margin-top:3px}

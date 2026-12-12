@@ -3,7 +3,7 @@
 
 import crypto from 'node:crypto';
 import { createDb } from './db.js';
-import { id as newId } from './seed.js';
+import { id as newId, LEGACY_STAGES, LOST_REASONS } from './seed.js';
 import { COLLECTIONS, cleanFields, requiredError, newRecord, cleanProposalData, publicProposal, agreementStatus, findDuplicates, isEmail, expenseTotal, EXPENSE_CATEGORIES } from './model.js';
 import { computeProgram, computeProposal, sendBlockers, money } from '../../public/js/proposal-calc.js';
 import { renderProposalPdf } from './pdf.js';
@@ -45,6 +45,14 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const nowIso = () => new Date().toISOString();
 const today = () => new Date().toISOString().slice(0, 10);
+// Calendar date in Franklin (Central time), optionally shifted by whole days.
+const ctDate = (days = 0) => new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+// Automatic follow-ups created when an estimate is sent or a deal changes stage.
+const FOLLOW_UPS = {
+  estimate: { days: 3, title: (n) => `Follow up on estimate: ${n}` },
+  verbal_yes: { days: 2, title: (n) => `Verbal yes — confirm start: ${n}` },
+  confirmed: { days: 3, title: (n) => `Confirmed — schedule first service: ${n}` },
+};
 const fmtDay = (iso) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
 const BOT_UA = /bot|crawl|spider|preview|scanner|proofpoint|mimecast|barracuda|safelinks|urldefense|outlook-com|googleimageproxy|ggpht|headless|python-requests|curl|wget|httpclient|okhttp|java\//i;
 
@@ -79,6 +87,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
 
   // Move a deal forward to a stage (never backwards automatically), with history.
   function setStage(d, deal, stageId, by = 'owner', { force = false } = {}) {
+    if (!d.stages.some((s) => s.id === stageId) && LEGACY_STAGES[stageId]) stageId = LEGACY_STAGES[stageId];
     if (!deal || deal.stageId === stageId) return;
     const target = d.stages.find((s) => s.id === stageId);
     if (!target) bad('Unknown stage.');
@@ -90,7 +99,30 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
     deal.stageEnteredAt = nowIso();
     deal.updatedAt = nowIso();
     if (target.kind !== 'open') deal.closedAt = nowIso();
+    if (target.kind === 'lost') clearFollowUps(d, deal);
+    else if (FOLLOW_UPS[target.id]) scheduleFollowUp(d, deal, target.id);
     audit(d, 'stage', 'deal', deal.id, `${cur?.name || '—'} → ${target.name} (${by})`);
+  }
+  // One open automatic follow-up per deal: a new one replaces the last.
+  function clearFollowUps(d, deal, kind) {
+    for (const t of d.tasks) {
+      if (t.dealId === deal.id && t.auto && t.status === 'open' && (!kind || t.followUp === kind)) { t.status = 'done'; t.completedAt = nowIso(); t.history = [...(t.history || []), { at: nowIso(), action: 'replaced' }]; }
+    }
+    deal.nextFollowUp = null;
+  }
+  function scheduleFollowUp(d, deal, kind) {
+    clearFollowUps(d, deal);
+    const f = FOLLOW_UPS[kind];
+    const acc = find(d, 'accounts', deal.accountId);
+    const due = ctDate(f.days);
+    d.tasks.push({ id: newId('tsk'), title: f.title(acc?.name || deal.name), due, priority: 'high', status: 'open', kind: kind === 'estimate' ? 'proposal_follow_up' : 'follow_up', followUp: kind, auto: true, accountId: deal.accountId, dealId: deal.id, createdAt: nowIso(), completedAt: null, notes: '', repeat: null });
+    deal.nextFollowUp = due;
+  }
+  // An estimate went out: remind the owner to follow up unless the deal is already past Prospect.
+  function estimateSent(d, q) {
+    const deal = find(d, 'deals', q.dealId);
+    const st = deal && d.stages.find((s) => s.id === deal.stageId);
+    if (st && st.kind === 'open' && st.order === Math.min(...d.stages.map((s) => s.order))) scheduleFollowUp(d, deal, 'estimate');
   }
   const activity = (d, fields) => {
     d.activities.push({ id: newId('act'), at: nowIso(), by: 'owner', ...fields });
@@ -360,7 +392,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       const rec = await db.transact((d) => {
         const r = newRecord(coll, fields);
         if (coll === 'deals') {
-          r.stageId = d.stages.some((s) => s.id === b.stageId) ? b.stageId : 'identified';
+          r.stageId = d.stages.some((s) => s.id === b.stageId) ? b.stageId : [...d.stages].sort((a, z) => a.order - z.order)[0].id;
           r.stageEnteredAt = nowIso();
           r.stageHistory = [{ stageId: r.stageId, at: nowIso(), by: 'owner' }];
           r.propertyIds ||= [];
@@ -424,11 +456,17 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         const dl = must(d, 'deals', id, 'Deal');
         if (!d.stages.some((s) => s.id === b.stageId)) bad('Unknown stage.');
         const st = d.stages.find((s) => s.id === b.stageId);
+        const code = String(b.lostReasonCode || '').trim();
+        if (st.kind === 'lost') {
+          if (!LOST_REASONS.some(([k]) => k === code)) bad('Choose a reason they went another way.');
+          dl.lostReasonCode = code;
+          dl.lostReason = String(b.lostReason || '').slice(0, 300);
+        }
         if (st.kind === 'won' && d.proposals.some((p) => p.dealId === id && !p.archived && p.required !== false && p.status !== 'signed')) {
-          if (b.confirmUnsigned !== true) bad('This deal has unsigned required proposals. Confirm to mark it Closed Won anyway.', 409, { needsConfirm: true });
+          if (b.confirmUnsigned !== true) bad('This deal has unsigned required proposals. Confirm to mark it Confirmed anyway.', 409, { needsConfirm: true });
         }
         setStage(d, dl, b.stageId, 'owner', { force: true });
-        if (b.lostReason) dl.lostReason = String(b.lostReason).slice(0, 200);
+        if (st.kind !== 'lost' && dl.lostReasonCode) { dl.lostReasonCode = ''; dl.lostReason = ''; }
         if (st.probability !== undefined && b.updateProbability !== false) dl.probability = st.probability;
         return dl;
       });
@@ -515,10 +553,10 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
           audit(d, 'create', 'accounts', acc.id, acc.name);
         }
         if (!acc) bad('Choose a company or customer, or create a new one.');
-        let deal = b.dealId ? must(d, 'deals', b.dealId, 'Deal') : d.deals.find((x) => x.accountId === acc.id && !['closed_won', 'closed_lost'].includes(x.stageId));
+        let deal = b.dealId ? must(d, 'deals', b.dealId, 'Deal') : d.deals.find((x) => x.accountId === acc.id && d.stages.find((s) => s.id === x.stageId)?.kind === 'open');
         if (!deal) {
           deal = newRecord('deals', { name: `${acc.name} — Property Maintenance`, accountId: acc.id, propertyIds: [], contactId: null, services: [], monthlyCents: null, totalCents: null, probability: 50, expectedClose: '', source: '', notes: '', tags: [], nextFollowUp: null, lostReason: '' });
-          Object.assign(deal, { stageId: 'quote_in_progress', stageEnteredAt: nowIso(), stageHistory: [{ stageId: 'quote_in_progress', at: nowIso(), by: 'owner' }] });
+          Object.assign(deal, { stageId: 'prospect', stageEnteredAt: nowIso(), stageHistory: [{ stageId: 'prospect', at: nowIso(), by: 'owner' }] });
           d.deals.push(deal);
         }
         setStage(d, deal, 'quote_in_progress', 'proposal created');
@@ -607,6 +645,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         q.events.push({ at: nowIso(), type: b.reminder ? 'reminder' : 'emailed', text: `${b.reminder ? 'Reminder' : 'Proposal'} emailed to ${v.data.recipient.email}` });
         activity(x, { type: 'email', accountId: q.accountId, dealId: q.dealId, text: `${b.reminder ? 'Reminder sent' : 'Proposal sent'}: ${q.number} to ${v.data.recipient.email}` });
         setStage(x, find(x, 'deals', q.dealId), 'proposal_sent', 'proposal emailed');
+        estimateSent(x, q);
       });
       await flushOutbox();
       const after = await db.read();
@@ -617,9 +656,25 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         const q = must(d, 'proposals', id, 'Proposal');
         if (!lockedVersion(q)) bad('Finalize the proposal first.', 409);
         if (q.status === 'ready') q.status = 'sent';
-        q.sentAt ||= nowIso();
-        q.events.push({ at: nowIso(), type: 'sent', text: 'Marked as sent by owner' });
+        q.sentAt = nowIso();
+        q.sentToCustomer = true;
+        q.events.push({ at: nowIso(), type: 'sent', text: 'Sent to customer (checked by owner)' });
         setStage(d, find(d, 'deals', q.dealId), 'proposal_sent', 'owner');
+        estimateSent(d, q);
+        return q;
+      });
+      return json({ record: r });
+    }],
+    ['POST', '/api/crm/proposals/:id/unmark-sent', async (req, url, { id }) => {
+      const r = await db.transact((d) => {
+        const q = must(d, 'proposals', id, 'Proposal');
+        if (q.status === 'signed') bad('This proposal is already signed.', 409);
+        if (q.status === 'sent') q.status = 'ready';
+        q.sentAt = null;
+        q.sentToCustomer = false;
+        q.events.push({ at: nowIso(), type: 'unsent', text: 'Sent to customer unchecked by owner' });
+        const deal = find(d, 'deals', q.dealId);
+        if (deal) clearFollowUps(d, deal, 'estimate');
         return q;
       });
       return json({ record: r });
@@ -866,7 +921,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
           d.accounts.push(acc);
           created.push(`company ${acc.name}`);
           const deal = newRecord('deals', { name: `${acc.name} — ${acc.kind === 'commercial' ? 'Commercial' : 'Residential'} Property Maintenance`, accountId: acc.id, propertyIds: [], contactId: null, services: (p.servicesOfInterest || []).map((x) => s2(x, 80)).slice(0, 20), monthlyCents: Number.isInteger(p.estimatedMonthlyCents) ? p.estimatedMonthlyCents : null, totalCents: null, probability: 10, expectedClose: '', source: 'Voice note', notes: '', tags: [], nextFollowUp: iso(p.nextFollowUp) || null, lostReason: '' });
-          Object.assign(deal, { stageId: d.stages.some((x) => x.id === p.stageId) ? p.stageId : 'engaged', stageEnteredAt: nowIso(), stageHistory: [{ stageId: d.stages.some((x) => x.id === p.stageId) ? p.stageId : 'engaged', at: nowIso(), by: 'voice note' }] });
+          Object.assign(deal, { stageId: d.stages.some((x) => x.id === p.stageId) ? p.stageId : 'prospect', stageEnteredAt: nowIso(), stageHistory: [{ stageId: d.stages.some((x) => x.id === p.stageId) ? p.stageId : 'prospect', at: nowIso(), by: 'voice note' }] });
           d.deals.push(deal);
           created.push('deal');
         }
@@ -901,11 +956,15 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
           taskIds.push(task.id);
         }
         if (deal) {
-          if (iso(p.nextFollowUp)) deal.nextFollowUp = iso(p.nextFollowUp);
           if (Number.isInteger(p.estimatedMonthlyCents) && p.estimatedMonthlyCents > 0 && !deal.monthlyCents) deal.monthlyCents = p.estimatedMonthlyCents;
           const svcs = (p.servicesOfInterest || []).map((x) => s2(x, 80)).filter(Boolean);
           if (svcs.length) deal.services = [...new Set([...(deal.services || []), ...svcs])].slice(0, 30);
           if (p.stageId && d.stages.some((x) => x.id === p.stageId) && p.stageId !== deal.stageId) setStage(d, deal, p.stageId, 'voice note', { force: Boolean(b.allowStageBack) });
+          if (iso(p.nextFollowUp)) {
+            // A date said in the note wins over the automatic follow-up date.
+            deal.nextFollowUp = iso(p.nextFollowUp);
+            for (const t of d.tasks) if (t.dealId === deal.id && t.auto && t.status === 'open') t.due = deal.nextFollowUp;
+          }
           deal.lastActivityAt = nowIso();
           deal.updatedAt = nowIso();
         } else if (acc && iso(p.nextFollowUp)) acc.nextFollowUp = iso(p.nextFollowUp);
@@ -1268,6 +1327,18 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         if (!x.tasks.some((t) => t.agreementId === a.id && t.kind === 'renewal')) x.tasks.push({ id: newId('tsk'), title: `Renewal: ${acc?.name || 'customer'} (${a.name}) ends ${a.endDate}`, due: a.endDate, priority: 'high', status: 'open', kind: 'renewal', accountId: a.accountId, agreementId: a.id, createdAt: nowIso(), completedAt: null, notes: '', repeat: null });
       }
     });
+    // Morning follow-up digest to the owner (once a day, after 7am Central).
+    const hourCt = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false })) % 24;
+    if (hourCt >= 7) {
+      await db.transact((x) => {
+        const day = ctDate();
+        const due = x.tasks.filter((t) => t.status === 'open' && t.due && t.due <= day && (t.auto || t.kind === 'follow_up' || t.kind === 'proposal_follow_up'));
+        if (!due.length) return;
+        const base = env.SITE_URL || 'https://curbappealfranklin.com';
+        const items = due.sort((a, z) => a.due.localeCompare(z.due)).map((t) => ({ who: find(x, 'accounts', t.accountId)?.name || 'Customer', what: t.title.replace(/:\s*[^:]*$/, ''), due: t.due, overdue: t.due < day }));
+        queueEmail(x, { key: `followups:${day}`, to: x.settings.notifyEmail, template: 'followUpDigest', vars: { items, crmLink: `${base}/admin/#/tasks` } });
+      });
+    }
     await flushOutbox();
   }
 

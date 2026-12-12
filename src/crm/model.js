@@ -1,7 +1,7 @@
 // Validation and shaping for every CRM table. Everything that reaches the
 // database passes through these cleaners; the browser is never trusted.
 
-import { id } from './seed.js';
+import { id, LOST_REASONS } from './seed.js';
 import { computeProgram, computeProposal, toCents } from '../../public/js/proposal-calc.js';
 
 export const COLLECTIONS = ['accounts', 'contacts', 'properties', 'deals', 'activities', 'tasks', 'services', 'neighborhoods', 'agreements', 'expenses'];
@@ -71,6 +71,7 @@ const CLEAN = {
     contactId: idRef(b.contactId), services: list(b.services), monthlyCents: centsIn(b.monthlyCents), totalCents: centsIn(b.totalCents),
     probability: intOrNull(b.probability, 0, 100), expectedClose: isoDate(b.expectedClose), source: str(b.source, 80), notes: text(b.notes), tags: tags(b.tags),
     nextFollowUp: isoDate(b.nextFollowUp) || null, lostReason: str(b.lostReason, 200),
+    lostReasonCode: b.lostReasonCode === undefined ? undefined : oneOf(b.lostReasonCode, LOST_REASONS.map(([k]) => k), ''),
   }),
   activities: (b) => ({
     type: oneOf(b.type, ACTIVITY_TYPES, 'note'), text: text(b.text, 4000), at: /^\d{4}-\d{2}-\d{2}/.test(b.at || '') ? new Date(b.at).toISOString() : undefined,

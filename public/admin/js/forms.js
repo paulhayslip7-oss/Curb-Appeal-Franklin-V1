@@ -8,6 +8,7 @@ const marketOpts = () => [['', '—'], ...S.data.markets.map((m) => [m, m])];
 const nbOpts = (market) => [['', '—'], ...S.data.neighborhoods.filter((n) => !market || n.market === market).sort((a, b) => a.market.localeCompare(b.market) || a.name.localeCompare(b.name)).map((n) => [n.id, market ? n.name : `${n.market} · ${n.name}`])];
 const accOpts = (blank = '— None —') => [['', blank], ...S.data.accounts.filter((a) => a.lifecycle !== 'archived').sort((a, b) => a.name.localeCompare(b.name)).map((a) => [a.id, a.name])];
 const stageOpts = () => S.data.stages.map((s) => [s.id, s.name]);
+const firstStage = () => [...S.data.stages].sort((a, b) => a.order - b.order)[0]?.id || '';
 const SOURCES = ['', 'Referral', 'Door-to-door', 'Website', 'Google Business Profile', 'Networking', 'Existing customer', 'Cold outreach', 'Social media', 'Other'];
 const serviceInterest = () => [...new Set(S.data.services.filter((s) => s.active !== false).map((s) => s.category))];
 
@@ -69,7 +70,7 @@ export const propertyFields = (p = {}) => [
 export const dealFields = (x = {}) => [
   { name: 'name', label: 'Deal name', value: x.name, required: true, span: 'full' },
   { name: 'accountId', label: 'Company / customer', type: 'select', value: x.accountId, options: accOpts('— Choose —') },
-  ...(x.id ? [] : [{ name: 'stageId', label: 'Stage', type: 'select', value: x.stageId || 'identified', options: stageOpts() }]),
+  ...(x.id ? [] : [{ name: 'stageId', label: 'Stage', type: 'select', value: x.stageId || firstStage(), options: stageOpts() }]),
   { name: 'monthlyCents', label: 'Est. monthly value', type: 'money', value: x.monthlyCents },
   { name: 'totalCents', label: 'Est. total contract value', type: 'money', value: x.totalCents },
   { name: 'probability', label: 'Probability of closing (%)', type: 'number', value: x.probability ?? '' },
@@ -129,7 +130,7 @@ export async function newProspect() {
     { name: 'market', label: 'Market', type: 'select', options: marketOpts() },
     { name: 'neighborhoodId', label: 'Neighborhood', type: 'select', options: nbOpts('') },
     { name: 'source', label: 'Lead source', type: 'select', options: SOURCES.map((s) => [s, s || '—']) },
-    { name: 'stageId', label: 'Deal stage', type: 'select', value: 'outreach_pending', options: stageOpts() },
+    { name: 'stageId', label: 'Deal stage', type: 'select', value: firstStage(), options: stageOpts() },
     { name: 'monthlyCents', label: 'Est. monthly value', type: 'money' },
     { name: 'nextFollowUp', label: 'Next follow-up', type: 'date' },
     { name: 'services', label: 'Services of interest', type: 'tags', span: 'full', placeholder: serviceInterest().join(', ') },

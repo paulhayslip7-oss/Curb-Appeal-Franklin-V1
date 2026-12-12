@@ -1,20 +1,20 @@
 // Sales pipeline: kanban board (drag and drop) and table view.
 
 import { $, $$, esc, icon, money, moneyWhole, fmtDate, toast, daysSince } from '../ui.js';
-import { S, get, accName, stage, locationOf } from '../state.js';
+import { S, get, accName, stage, locationOf, lostReasonText } from '../state.js';
 import { editRecord, reload } from '../forms.js';
 import { moveStage } from './account.js';
 
 let view = 'board';
 
 export function render(el) {
-  const st = { q: '', market: '', kind: '', hideClosed: true };
-  el.innerHTML = `<div class="ph"><div><h1>Sales Pipeline</h1><div class="sub">Drag deals between stages. Proposal and signature events move deals automatically.</div></div>
+  const st = { q: '', market: '', kind: '', showLost: false };
+  el.innerHTML = `<div class="ph"><div><h1>Sales Pipeline</h1><div class="sub">Prospects → Verbal Yes → Confirmed. Moving a deal sets its next follow-up; moving it to No asks why.</div></div>
     <div class="actions"><div class="seg"><button data-view="board">Board</button><button data-view="table">Table</button></div><button class="btn primary" data-new>${icon('plus')}New deal</button></div></div>
     <div class="filters"><input class="in q" type="search" placeholder="Filter deals…" data-f="q">
       <select class="in" data-f="market"><option value="">All cities</option>${S.data.markets.map((m) => `<option>${esc(m)}</option>`).join('')}</select>
       <select class="in" data-f="kind"><option value="">Residential &amp; commercial</option><option value="residential">Residential</option><option value="commercial">Commercial</option></select>
-      <label class="check small"><input type="checkbox" data-f="hideClosed" checked> Hide closed &amp; nurture</label>
+      <label class="check small"><input type="checkbox" data-f="showLost"> Show No's</label>
       <span class="small muted" id="sum"></span></div>
     <div id="pv"></div>`;
 
@@ -36,7 +36,8 @@ export function render(el) {
       <div class="money"><span><strong>${money(d.monthlyCents, { blank: '—' })}</strong>/mo</span><span class="muted">${moneyWhole(d.totalCents)} total</span></div>
       ${(d.services || []).length ? `<div class="svc">${esc(d.services.slice(0, 3).join(' · '))}</div>` : ''}
       <div class="meta"><span title="Days in this stage">${days}d in stage</span><span>${lastAct(d) ? `Active ${esc(fmtDate(lastAct(d), { month: 'short', day: 'numeric' }))}` : ''}</span></div>
-      ${fu ? `<div class="meta"><span style="${fu < new Date().toISOString().slice(0, 10) ? 'color:var(--red)' : ''}">Follow up ${esc(fmtDate(fu, { month: 'short', day: 'numeric' }))}</span></div>` : ''}
+      ${stage(d.stageId)?.kind === 'lost' ? `<div class="meta lost-why">${esc(lostReasonText(d))}</div>` : ''}
+      ${fu && stage(d.stageId)?.kind !== 'lost' ? `<div class="meta"><span style="${fu < new Date().toISOString().slice(0, 10) ? 'color:var(--red)' : ''}">Follow up ${esc(fmtDate(fu, { month: 'short', day: 'numeric' }))}</span></div>` : ''}
       <select class="in sm" data-move="${d.id}" aria-label="Move to stage">${S.data.stages.map((s) => `<option value="${s.id}"${s.id === d.stageId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
     </div>`;
   };
@@ -44,9 +45,11 @@ export function render(el) {
   const paint = () => {
     $$('[data-view]', el).forEach((b) => b.classList.toggle('on', b.dataset.view === view));
     const ds = deals();
-    const stages = S.data.stages.filter((s) => !st.hideClosed || s.kind === 'open');
+    const stages = [...S.data.stages].sort((a, b) => a.order - b.order).filter((s) => st.showLost || s.kind !== 'lost');
     const open = ds.filter((d) => stage(d.stageId)?.kind === 'open');
-    $('#sum', el).textContent = `${open.length} open · ${moneyWhole(open.reduce((s, d) => s + (d.monthlyCents || 0), 0))}/mo · ${moneyWhole(open.reduce((s, d) => s + (d.totalCents || 0), 0))} potential`;
+    const won = ds.filter((d) => stage(d.stageId)?.kind === 'won');
+    const lost = ds.filter((d) => stage(d.stageId)?.kind === 'lost');
+    $('#sum', el).textContent = `${open.length} open · ${moneyWhole(open.reduce((s, d) => s + (d.monthlyCents || 0), 0))}/mo potential · ${won.length} confirmed · ${lost.length} no`;
     if (view === 'board') {
       $('#pv', el).innerHTML = `<div class="board">${stages.map((s) => {
         const list = ds.filter((d) => d.stageId === s.id);
@@ -55,9 +58,9 @@ export function render(el) {
           <div class="cards">${list.map(card).join('')}</div></div>`;
       }).join('')}</div>`;
     } else {
-      const rows = ds.filter((d) => !st.hideClosed || stage(d.stageId)?.kind === 'open').sort((a, b) => (stage(a.stageId)?.order ?? 0) - (stage(b.stageId)?.order ?? 0));
+      const rows = ds.filter((d) => st.showLost || stage(d.stageId)?.kind !== 'lost').sort((a, b) => (stage(a.stageId)?.order ?? 0) - (stage(b.stageId)?.order ?? 0));
       $('#pv', el).innerHTML = `<div class="panel"><div class="tbl-wrap"><table class="t"><thead><tr><th>Deal</th><th>Stage</th><th class="num">Monthly</th><th class="num">Total</th><th class="num hide-m">Prob.</th><th class="hide-m">Days in stage</th><th class="hide-m">Next follow-up</th><th class="hide-m">Expected close</th></tr></thead><tbody>
-        ${rows.map((d) => `<tr class="click" data-href="#/accounts/${d.accountId}"><td><div class="name">${esc(accName(d.accountId))}</div><div class="sub2">${esc(d.name)}</div></td><td><span class="b outline">${esc(stage(d.stageId)?.name || '')}</span></td><td class="num">${money(d.monthlyCents, { blank: '—' })}</td><td class="num">${money(d.totalCents, { blank: '—' })}</td><td class="num hide-m">${d.probability ?? '—'}%</td><td class="hide-m">${daysSince(d.stageEnteredAt || d.createdAt)}d</td><td class="hide-m">${esc(fmtDate(d.nextFollowUp))}</td><td class="hide-m">${esc(fmtDate(d.expectedClose))}</td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">No deals.</div></td></tr>'}
+        ${rows.map((d) => `<tr class="click" data-href="#/accounts/${d.accountId}"><td><div class="name">${esc(accName(d.accountId))}</div><div class="sub2">${esc(d.name)}</div></td><td><span class="b outline">${esc(stage(d.stageId)?.name || '')}</span>${stage(d.stageId)?.kind === 'lost' ? `<div class="sub2 lost-why">${esc(lostReasonText(d))}</div>` : ''}</td><td class="num">${money(d.monthlyCents, { blank: '—' })}</td><td class="num">${money(d.totalCents, { blank: '—' })}</td><td class="num hide-m">${d.probability ?? '—'}%</td><td class="hide-m">${daysSince(d.stageEnteredAt || d.createdAt)}d</td><td class="hide-m">${esc(fmtDate(d.nextFollowUp))}</td><td class="hide-m">${esc(fmtDate(d.expectedClose))}</td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">No deals.</div></td></tr>'}
       </tbody></table></div></div>`;
     }
   };

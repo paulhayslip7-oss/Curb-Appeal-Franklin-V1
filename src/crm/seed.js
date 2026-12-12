@@ -7,22 +7,31 @@ import crypto from 'node:crypto';
 export const id = (prefix) => `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
 const now = () => new Date().toISOString();
 
+// The pipeline: Prospect -> Verbal Yes -> Confirmed, or No (with a reason).
 export const DEFAULT_STAGES = [
-  ['identified', 'Identified', 'Potential prospect identified.', 'open', 5],
-  ['outreach_pending', 'Outreach Pending', 'Prospect added but not contacted.', 'open', 5],
-  ['contacted', 'Contacted', 'Initial outreach completed.', 'open', 10],
-  ['engaged', 'Engaged', 'Prospect has responded or expressed interest.', 'open', 20],
-  ['discovery_scheduled', 'Discovery Scheduled', 'Meeting or property walkthrough scheduled.', 'open', 30],
-  ['property_assessed', 'Property Assessed', 'Scope and requirements identified.', 'open', 40],
-  ['quote_in_progress', 'Quote In Progress', 'Proposal is being developed.', 'open', 50],
-  ['proposal_sent', 'Proposal Sent', 'Proposal delivered to the customer.', 'open', 60],
-  ['proposal_viewed', 'Proposal Viewed', 'Customer has opened the proposal.', 'open', 65],
-  ['negotiation', 'Negotiation', 'Pricing or scope under discussion.', 'open', 70],
-  ['awaiting_signature', 'Awaiting Signature', 'Formal agreement awaiting execution.', 'open', 85],
-  ['closed_won', 'Closed Won', 'Agreement fully executed.', 'won', 100],
-  ['closed_lost', 'Closed Lost', 'Opportunity unsuccessful.', 'lost', 0],
-  ['nurture', 'Nurture', 'Future opportunity requiring periodic follow-up.', 'nurture', 5],
+  ['prospect', 'Prospect', 'Estimate requested, scheduled or sent.', 'open', 20],
+  ['verbal_yes', 'Verbal Yes', 'Said yes; follow up to confirm.', 'open', 75],
+  ['confirmed', 'Confirmed', 'Confirmed customer; follow up to get started.', 'won', 100],
+  ['lost', 'No', 'Went another way. Record the reason.', 'lost', 0],
 ].map(([key, name, description, kind, probability], i) => ({ id: key, name, description, kind, probability, order: i, system: true }));
+
+// Stage ids from the earlier 14-stage pipeline, and where each one lives now.
+export const LEGACY_STAGES = {
+  identified: 'prospect', outreach_pending: 'prospect', contacted: 'prospect', engaged: 'prospect', discovery_scheduled: 'prospect',
+  property_assessed: 'prospect', quote_in_progress: 'prospect', proposal_sent: 'prospect', proposal_viewed: 'prospect', negotiation: 'prospect',
+  nurture: 'prospect', awaiting_signature: 'verbal_yes', closed_won: 'confirmed', closed_lost: 'lost',
+};
+
+// Why a prospect said no (deal.lostReasonCode), with an optional note in deal.lostReason.
+export const LOST_REASONS = [
+  ['price', 'Price too high'],
+  ['competitor', 'Went with another company'],
+  ['diy', 'Doing it themselves'],
+  ['timing', 'Not the right time'],
+  ['no_response', 'Stopped responding'],
+  ['scope', 'Needed services we don\'t offer'],
+  ['other', 'Other'],
+];
 
 export const MARKETS = ['Franklin', 'Brentwood', 'Nashville', 'Other'];
 
@@ -109,9 +118,9 @@ export function initialData() {
   const property = { id: id('prp'), accountId: account.id, label: 'Luken Wealth office', address: '', city: 'Brentwood', state: 'TN', zip: '', market: 'Brentwood', neighborhoodId: null, classification: 'commercial', type: 'Office', lotSize: '', lawnSize: '', notes: '', photos: [], createdAt: t, updatedAt: t };
   const deal = {
     id: id('deal'), name: 'Luken Wealth — Commercial Property Maintenance', accountId: account.id, propertyIds: [property.id], contactId: null,
-    stageId: 'quote_in_progress', stageEnteredAt: t, services: ['Lawn maintenance', 'Landscape maintenance', 'Handyman & preventative maintenance'],
+    stageId: 'prospect', stageEnteredAt: t, services: ['Lawn maintenance', 'Landscape maintenance', 'Handyman & preventative maintenance'],
     monthlyCents: null, totalCents: null, probability: 50, expectedClose: '', source: '', notes: '', tags: [],
-    stageHistory: [{ stageId: 'quote_in_progress', at: t, by: 'setup' }], createdAt: t, updatedAt: t, lastActivityAt: t, nextFollowUp: null,
+    stageHistory: [{ stageId: 'prospect', at: t, by: 'setup' }], createdAt: t, updatedAt: t, lastActivityAt: t, nextFollowUp: null,
   };
   const common = {
     recipient: { name: '', email: '', title: '' },

@@ -34,7 +34,7 @@ export function render(el) {
   const d = S.data;
   const pct = (v) => (v === null ? '—' : `${v}%`);
   const kpi = (k, v, n = '', accent = false) => `<div class="kpi${accent ? ' accent' : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div>${n ? `<div class="n">${esc(n)}</div>` : ''}</div>`;
-  const pipe = d.stages.filter((s) => s.kind === 'open').map((s) => {
+  const pipe = [...d.stages].sort((a, b) => a.order - b.order).filter((s) => s.kind !== 'lost').map((s) => {
     const deals = d.deals.filter((x) => x.stageId === s.id);
     return { key: s.name, total: deals.reduce((a, x) => a + (x.totalCents || 0), 0), note: deals.length ? `(${deals.length})` : '' };
   }).filter((r) => r.total || r.note);

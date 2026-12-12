@@ -1,7 +1,7 @@
 // One company / customer / prospect, with everything attached to it.
 
 import { $, esc, icon, money, fmtDate, ago, api, toast, popMenu, fileToBase64, modal } from '../ui.js';
-import { S, get, load, nbName, contactName, contactsOf, propertiesOf, dealsOf, proposalsOf, agreementsOf, stage, proposalTotals, proposalStatus, PROPOSAL_STATUS, AGREEMENT_STATUS, locationOf } from '../state.js';
+import { S, get, load, nbName, contactName, contactsOf, propertiesOf, dealsOf, proposalsOf, agreementsOf, stage, proposalTotals, proposalStatus, PROPOSAL_STATUS, AGREEMENT_STATUS, locationOf, LOST_REASONS, lostReasonText } from '../state.js';
 import { editRecord, deleteRecord, logActivity, newQuote, reload } from '../forms.js';
 
 const mapsUrl = (p) => p.mapsUrl || (p.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.address, p.city, p.state, p.zip].filter(Boolean).join(', '))}` : '');
@@ -28,6 +28,7 @@ export function render(el, ctx) {
         <div class="panel"><div class="hd"><h2>Deals</h2><div class="tools"><button class="btn sm" data-a="deal">${icon('plus')}Deal</button></div></div><div class="bd flush">
           ${deals.length ? deals.map((d) => `<div class="list-row"><div class="grow"><div><strong>${esc(d.name)}</strong></div>
             <div class="small muted">${money(d.monthlyCents, { blank: '—' })}/mo est. · ${money(d.totalCents, { blank: '—' })} total · ${d.probability ?? '—'}% · in stage ${Math.max(0, Math.floor((Date.now() - new Date(d.stageEnteredAt || d.createdAt)) / 864e5))}d${d.nextFollowUp ? ` · follow up ${esc(fmtDate(d.nextFollowUp, { month: 'short', day: 'numeric' }))}` : ''}</div>
+            ${stage(d.stageId)?.kind === 'lost' ? `<div class="small lost-why">Why not: ${esc(lostReasonText(d))}</div>` : ''}
             ${(d.services || []).length ? `<div class="small" style="margin-top:3px">${d.services.map((s) => `<span class="b outline">${esc(s)}</span>`).join(' ')}</div>` : ''}</div>
             <select class="in sm" style="width:auto" data-stage="${d.id}">${S.data.stages.map((s) => `<option value="${s.id}"${s.id === d.stageId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
             <button class="btn sm ghost" data-edit-deal="${d.id}">Edit</button></div>`).join('') : '<div class="empty small">No deals yet.</div>'}
@@ -87,7 +88,6 @@ export function render(el, ctx) {
       if (act === 'contact') editRecord('contacts', {}, { accountId: a.id });
       if (act === 'property') editRecord('properties', {}, { accountId: a.id, classification: a.kind, market: a.market, state: 'TN' });
       if (act === 'more') popMenu(b, [
-        ...(a.lifecycle === 'prospect' ? [{ label: 'Move to Nurture', icon: 'clock', run: async () => { if (firstDeal) { await moveStage(firstDeal.id, 'nurture'); await reload(); } } }] : []),
         { label: a.lifecycle === 'archived' ? 'Unarchive' : 'Archive', icon: 'archive', run: async () => { await api('PATCH', `/api/crm/c/accounts/${a.id}`, { lifecycle: a.lifecycle === 'archived' ? 'prospect' : 'archived' }); await reload(); } },
         { label: 'Delete…', icon: 'trash', run: async () => { if (await deleteRecord('accounts', a, 'company')) location.hash = '#/companies'; } },
       ]);
@@ -103,19 +103,21 @@ export async function moveStage(dealId, stageId) {
   const st = get('stages', stageId);
   let body = { stageId };
   if (st?.kind === 'lost') {
-    const r = await modal({ title: 'Mark as Closed Lost', body: '<label class="f"><span>Reason (optional)</span><input class="in" name="reason" placeholder="e.g. Chose another provider"></label>', submit: 'Save', onSubmit: (f) => ({ reason: f.elements.reason.value }) });
-    if (!r) return;
+    const r = await modal({ title: `Move to “${st.name}”`, body: `<label class="f"><span>Why didn't they go with you? *</span><select class="in" name="code" required><option value="">Choose a reason…</option>${LOST_REASONS.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label><label class="f" style="margin-top:10px"><span>Details (optional)</span><input class="in" name="reason" maxlength="300" placeholder="e.g. Went with a crew $20/mo cheaper"></label>`, submit: 'Save', onSubmit: (f) => { if (!f.elements.code.value) throw new Error('Choose a reason.'); return { code: f.elements.code.value, reason: f.elements.reason.value }; } });
+    if (!r) return false;
+    body.lostReasonCode = r.code;
     body.lostReason = r.reason;
   }
   try {
     await api('POST', `/api/crm/deals/${dealId}/stage`, body);
   } catch (err) {
     if (err.data?.needsConfirm) {
-      const ok = await modal({ title: 'Mark Closed Won without a signature?', danger: true, submit: 'Mark Closed Won', body: '<p style="margin:0">This deal has proposals that are not signed. Closed Won normally happens automatically when DocuSign confirms the signature. Continue only if the agreement was executed some other way.</p>', onSubmit: () => true });
+      const ok = await modal({ title: 'Mark Confirmed without a signature?', danger: true, submit: 'Mark Confirmed', body: '<p style="margin:0">This deal has proposals that are not signed. Deals move to Confirmed automatically when DocuSign confirms the signature. Continue only if the agreement was executed some other way.</p>', onSubmit: () => true });
       if (ok) await api('POST', `/api/crm/deals/${dealId}/stage`, { ...body, confirmUnsigned: true });
     } else throw err;
   }
   toast(`Moved to ${st?.name}`);
+  return true;
 }
 
 async function uploadPhoto(propertyId) {

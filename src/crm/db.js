@@ -6,10 +6,10 @@
 //
 // Every write also keeps a rolling daily backup (crm/backups/YYYY-MM-DD).
 
-import { initialData } from './seed.js';
+import { initialData, DEFAULT_STAGES, LEGACY_STAGES } from './seed.js';
 
 const KEY = 'crm/db';
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 // Ordered migrations. Each takes the data at version n-1 and returns version n.
 const MIGRATIONS = [
@@ -17,6 +17,18 @@ const MIGRATIONS = [
   () => initialData(),
   // 2: expenses (bookkeeping), receipts kept in crm-files/receipts/
   (d) => ({ ...d, expenses: d.expenses || [], schema: 2 }),
+  // 3: four-stage pipeline (Prospect, Verbal Yes, Confirmed, No); every deal moves
+  // to the nearest new stage, and its history is kept.
+  (d) => {
+    const old = new Map((d.stages || []).map((s) => [s.id, s]));
+    const to = (id) => LEGACY_STAGES[id] || { won: 'confirmed', lost: 'lost' }[old.get(id)?.kind] || 'prospect';
+    const deals = (d.deals || []).map((x) => {
+      const stageId = to(x.stageId);
+      if (stageId === x.stageId) return x;
+      return { ...x, stageId, stageHistory: [...(x.stageHistory || []), { from: x.stageId, stageId, at: new Date().toISOString(), by: 'pipeline update' }] };
+    });
+    return { ...d, stages: DEFAULT_STAGES.map((s) => ({ ...s })), deals, schema: 3 };
+  },
 ];
 
 function migrate(data) {

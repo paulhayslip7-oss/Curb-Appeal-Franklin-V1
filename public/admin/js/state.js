@@ -43,6 +43,9 @@ export const nbOf = (acc) => nbName(acc?.neighborhoodId || propertiesOf(acc?.id)
 export const curVersion = (p) => p.versions.find((v) => v.n === p.currentVersion);
 export const lockedVersion = (p) => [...p.versions].reverse().find((v) => v.lockedAt && v.status !== 'superseded');
 export const proposalTotals = (p) => computeProposal((lockedVersion(p) || curVersion(p)).data);
+// Keep in step with LOST_REASONS in src/crm/seed.js.
+export const LOST_REASONS = [['price', 'Price too high'], ['competitor', 'Went with another company'], ['diy', 'Doing it themselves'], ['timing', 'Not the right time'], ['no_response', 'Stopped responding'], ['scope', "Needed services we don't offer"], ['other', 'Other']];
+export const lostReasonText = (deal) => { const r = LOST_REASONS.find(([k]) => k === deal?.lostReasonCode)?.[1]; return [r, deal?.lostReason].filter(Boolean).join(' — ') || 'No reason recorded'; };
 export const OUTSTANDING = ['ready', 'sent', 'viewed', 'awaiting_signature'];
 export const PROPOSAL_STATUS = {
   draft: ['Draft', ''], ready: ['Ready to send', 'blue'], sent: ['Sent', 'gold'], viewed: ['Viewed', 'gold'], awaiting_signature: ['Awaiting signature', 'amber'],

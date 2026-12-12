@@ -1,7 +1,7 @@
 // Revenue & reporting.
 
 import { esc, money, moneyWhole, fmtDate } from '../ui.js';
-import { S, get, accName, metrics, groupRevenue, revenueByCategory, revenueSeries, marketOf, nbOf, proposalTotals, proposalStatus, OUTSTANDING, stage, paymentsByMonth } from '../state.js';
+import { S, get, accName, metrics, groupRevenue, revenueByCategory, revenueSeries, marketOf, nbOf, proposalTotals, proposalStatus, OUTSTANDING, stage, paymentsByMonth, LOST_REASONS, lostReasonText } from '../state.js';
 import { bars, revenueChart } from './overview.js';
 
 export function render(el) {
@@ -13,6 +13,8 @@ export function render(el) {
   const kinds = groupRevenue((a) => (get('accounts', a.accountId)?.kind === 'residential' ? 'Residential' : 'Commercial'), { live: false });
   const outstanding = d.proposals.filter((p) => !p.archived && OUTSTANDING.includes(proposalStatus(p)));
   const openDeals = d.deals.filter((x) => stage(x.stageId)?.kind === 'open');
+  const lostDeals = d.deals.filter((x) => stage(x.stageId)?.kind === 'lost').sort((a, b) => (b.closedAt || '').localeCompare(a.closedAt || ''));
+  const lostWhy = [...LOST_REASONS, ['', 'No reason recorded']].map(([k, t]) => ({ key: t, total: lostDeals.filter((x) => (x.lostReasonCode || '') === k).length, note: '' })).filter((r) => r.total);
   const renewals = d.agreements.filter((a) => a.endDate && a.computedStatus !== 'former').sort((a, b) => a.endDate.localeCompare(b.endDate)).slice(0, 15);
   const seasonal = d.agreements.filter((a) => a.months && a.months < 12 && a.computedStatus !== 'former');
 
@@ -39,6 +41,8 @@ export function render(el) {
       <div class="panel c6"><div class="hd"><h2>Estimated gross profit by agreement</h2><div class="tools"><span class="int-tag">Internal</span></div></div><div class="bd flush">${table(['Agreement', 'Contract value', 'Est. costs', 'Est. profit'], d.agreements.map((a) => [`${esc(accName(a.accountId))}<div class="sub2">${esc(a.name)}</div>`, money(a.totalCents), a.costCents ? money(a.costCents) : '<span class="faint">no costs entered</span>', a.costCents ? `${money(a.totalCents - a.costCents)} <span class="faint">(${Math.round(((a.totalCents - a.costCents) / Math.max(1, a.totalCents)) * 100)}%)</span>` : '—']), 'No signed agreements yet.')}</div></div>
       <div class="panel c6"><div class="hd"><h2>Outstanding proposals</h2></div><div class="bd flush">${table(['Proposal', 'Monthly', 'Contract value'], outstanding.map((p) => { const t = proposalTotals(p); return [`<a href="#/proposals/${p.id}">${esc(p.number)}</a> · ${esc(accName(p.accountId))}<div class="sub2">${esc(proposalStatus(p).replace('_', ' '))}</div>`, money(t.monthly), money(t.contractValue)]; }), 'No proposals awaiting a decision.')}</div></div>
       <div class="panel c6"><div class="hd"><h2>Weighted pipeline</h2></div><div class="bd flush">${table(['Deal', 'Total', 'Prob.', 'Weighted'], openDeals.map((x) => { const p = x.probability ?? stage(x.stageId)?.probability ?? 0; return [`${esc(accName(x.accountId))}<div class="sub2">${esc(stage(x.stageId)?.name || '')}</div>`, money(x.totalCents, { blank: '—' }), `${p}%`, money(Math.round(((x.totalCents || 0) * p) / 100))]; }), 'No open deals.')}</div></div>
+      <div class="panel c6"><div class="hd"><h2>Why they said no</h2></div><div class="bd">${bars(lostWhy, { fmt: (n) => String(n), empty: 'No lost deals yet.' })}</div></div>
+      <div class="panel c6"><div class="hd"><h2>Recent no's</h2></div><div class="bd flush">${table(['Customer', 'Reason', 'When'], lostDeals.slice(0, 10).map((x) => [`<a href="#/accounts/${x.accountId}">${esc(accName(x.accountId))}</a>`, esc(lostReasonText(x)), esc(x.closedAt ? fmtDate(x.closedAt, { month: 'short', day: 'numeric' }) : '—')]), 'No lost deals yet.')}</div></div>
       <div class="panel c12"><div class="hd"><h2>Renewals and expirations</h2></div><div class="bd flush">${table(['Agreement', 'Ends', 'Monthly', 'Contract value'], renewals.map((a) => [`${esc(accName(a.accountId))}<div class="sub2">${esc(a.name)}</div>`, esc(fmtDate(a.endDate)), money(a.monthlyCents), money(a.totalCents)]), 'No agreements yet.')}</div></div>
     </div>`;
 }

@@ -43,7 +43,7 @@ test('voice notes: Claude request is well-formed, plan is validated, applied ato
     summary: 'Walked the Luken Wealth property with the office manager.', organizedNote: '- Met Sam Ortiz (office manager) on site\n- Wants beds cleaned before the client event', activityType: 'in_person',
     account: { ...blank, match: 'existing', accountId: luken.id }, contact: { ...noContact, match: 'new', firstName: 'Sam', lastName: 'Ortiz', title: 'Office Manager', email: 'not-an-email' },
     property: { address: '', city: '', notes: 'Side gate code with front desk' }, tasks: [{ title: 'Send revised proposal', due: '2027-01-08', priority: 'high' }, { title: '', due: '', priority: 'normal' }],
-    nextFollowUp: '2027-01-11', stageId: 'negotiation', estimatedMonthlyCents: 90000, servicesOfInterest: ['bed cleanup'], questions: [],
+    nextFollowUp: '2027-01-11', stageId: 'verbal_yes', estimatedMonthlyCents: 90000, servicesOfInterest: ['bed cleanup'], questions: [],
   };
   const r = await owner('POST', '/api/crm/voice/plan', { transcript: 'walked luken wealth with sam ortiz the office manager...', accountId: luken.id });
   assert.equal(r.status, 200);
@@ -69,7 +69,7 @@ test('voice notes: Claude request is well-formed, plan is validated, applied ato
   assert.equal(sam.accountId, luken.id);
   assert.equal(sam.email, '', 'an invalid email is never stored');
   const deal = after.deals.find((d) => d.accountId === luken.id);
-  assert.equal(deal.stageId, 'negotiation');
+  assert.equal(deal.stageId, 'verbal_yes');
   assert.equal(deal.nextFollowUp, '2027-01-11');
   assert.ok(deal.services.includes('bed cleanup'));
 });

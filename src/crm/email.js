@@ -132,6 +132,15 @@ export const templates = {
     ].join('') }),
     text: textOf([`${x.companyName || x.customerName}'s agreement (${x.number}) ends ${x.endDate}.`, x.crmLink]),
   }),
+  followUpDigest: (x) => ({
+    subject: `${x.items.length} follow-up${x.items.length === 1 ? '' : 's'} due today`,
+    html: layout({ business: x.business, preheader: x.items.map((i) => i.who).slice(0, 3).join(', '), body: [
+      p(`You have ${x.items.length} follow-up${x.items.length === 1 ? '' : 's'} due:`),
+      rows(x.items.map((i) => [i.who, `${i.what}${i.overdue ? ` (due ${i.due})` : ''}`])),
+      button(x.crmLink, 'Open follow-ups'),
+    ].join('') }),
+    text: textOf([`You have ${x.items.length} follow-up(s) due:`, ...x.items.map((i) => `- ${i.who}: ${i.what}${i.overdue ? ` (due ${i.due})` : ''}`), x.crmLink]),
+  }),
   verifyCode: (x) => ({
     subject: `${x.code} is your ${x.business.name} verification code`,
     html: layout({ business: x.business, preheader: `Your code is ${x.code}`, body: [

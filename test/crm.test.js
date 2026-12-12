@@ -148,13 +148,13 @@ test('owner signs in; seed data includes Luken Wealth with two draft proposals',
   assert.equal(r.status, 200);
   assert.match(r.headers.get('set-cookie'), /Max-Age=43200; .*|Max-Age=43200/);
   const { data } = (await owner('GET', '/api/crm/data')).data;
-  assert.equal(data.stages.length, 14);
+  assert.equal(data.stages.length, 4);
   assert.ok(data.neighborhoods.some((n) => n.name === 'Governors Club' && n.market === 'Brentwood'));
   const luken = data.accounts.find((a) => a.name === 'Luken Wealth');
   assert.equal(luken.kind, 'commercial');
   const deal = data.deals.find((d) => d.accountId === luken.id);
   assert.equal(deal.name, 'Luken Wealth — Commercial Property Maintenance');
-  assert.equal(deal.stageId, 'quote_in_progress');
+  assert.equal(deal.stageId, 'prospect');
   const props = data.proposals.filter((p) => p.dealId === deal.id);
   assert.equal(props.length, 2);
   const a = props[0].versions[0].data.programs[0];
@@ -174,13 +174,13 @@ test('CRM records persist; duplicate detection; stage history', async () => {
   const dup = (await owner('POST', '/api/crm/duplicates', { email: 'dana@example.com', company: 'Westhaven Dental', phone: '(615) 555-0100' })).data.matches;
   assert.ok(dup.some((m) => m.match === 'email'));
   assert.ok(dup.some((m) => m.match === 'company name'));
-  const deal = (await owner('POST', '/api/crm/c/deals', { name: 'Westhaven Dental grounds', accountId: acc.id, stageId: 'contacted', monthlyCents: '850' })).data.record;
+  const deal = (await owner('POST', '/api/crm/c/deals', { name: 'Westhaven Dental grounds', accountId: acc.id, stageId: 'prospect', monthlyCents: '850' })).data.record;
   assert.equal(deal.monthlyCents, 85000);
-  await owner('POST', `/api/crm/deals/${deal.id}/stage`, { stageId: 'discovery_scheduled' });
+  await owner('POST', `/api/crm/deals/${deal.id}/stage`, { stageId: 'verbal_yes' });
   await owner('PATCH', `/api/crm/c/accounts/${acc.id}`, { notes: 'Gate code at front desk', unknownField: 'ignored' });
   const { data } = (await owner('GET', '/api/crm/data')).data;
   const d2 = data.deals.find((x) => x.id === deal.id);
-  assert.equal(d2.stageId, 'discovery_scheduled');
+  assert.equal(d2.stageId, 'verbal_yes');
   assert.equal(d2.stageHistory.length, 2);
   assert.equal(data.accounts.find((x) => x.id === acc.id).notes, 'Gate code at front desk');
   assert.equal(data.accounts.find((x) => x.id === acc.id).unknownField, undefined);
@@ -243,7 +243,7 @@ test('proposal: blockers, finalize locks the version, customer link works', asyn
   await client()('POST', `/api/p/${luken.token}/view`, { visibleMs: 5000 });
   after = (await owner('GET', '/api/crm/data')).data.data;
   assert.equal(after.proposals.find((p) => p.id === a.id).views.length, 1);
-  assert.equal(after.deals.find((x) => x.id === a.dealId).stageId, 'proposal_viewed');
+  assert.equal(after.deals.find((x) => x.id === a.dealId).stageId, 'prospect');
   // public PDF is the locked one
   const pdf = await client()('GET', `/api/p/${luken.token}/pdf`);
   assert.equal(crypto.createHash('sha256').update(pdf.data).digest('hex'), fin.versions[0].sha256);
@@ -293,7 +293,7 @@ test('signing: recipient verification, real-shaped DocuSign envelope, webhook se
   assert.equal(fake.envelopes.size, 1);
   assert.notEqual(s2.data.url, s1.data.url);
   let data = (await owner('GET', '/api/crm/data')).data.data;
-  assert.equal(data.deals.find((x) => x.id === luken.dealId).stageId, 'awaiting_signature');
+  assert.equal(data.deals.find((x) => x.id === luken.dealId).stageId, 'verbal_yes');
 
   // the browser coming back is NOT proof of signing
   const check = (await visitor('POST', `/api/p/${t}/check`)).data;
@@ -326,7 +326,7 @@ test('signing: recipient verification, real-shaped DocuSign envelope, webhook se
   assert.equal(pa.status, 'signed');
   assert.equal(pa.signature.method, 'docusign');
   // Proposal B is still unsigned, so the deal is NOT closed won yet
-  assert.equal(data.deals.find((x) => x.id === luken.dealId).stageId, 'awaiting_signature');
+  assert.equal(data.deals.find((x) => x.id === luken.dealId).stageId, 'verbal_yes');
   assert.equal(data.accounts.find((x) => x.id === pa.accountId).lifecycle, 'customer');
   const agr = data.agreements.filter((x) => x.proposalId === pa.id);
   assert.equal(agr.length, 1);
@@ -355,9 +355,9 @@ test('manual DocuSign workflow closes the deal once every required agreement is 
   const data = (await owner('GET', '/api/crm/data')).data.data;
   assert.equal(data.proposals.find((x) => x.id === b.id).signature.method, 'manual');
   const deal = data.deals.find((x) => x.id === luken.dealId);
-  assert.equal(deal.stageId, 'closed_won');
+  assert.equal(deal.stageId, 'confirmed');
   assert.equal(deal.monthlyCents, 60688 + 50000);
-  assert.ok(deal.stageHistory.some((h) => h.stageId === 'closed_won'));
+  assert.ok(deal.stageHistory.some((h) => h.stageId === 'confirmed'));
 });
 
 test('revising a sent proposal voids its envelope; revoked and expired links stop working', async () => {
