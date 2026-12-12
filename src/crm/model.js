@@ -2,7 +2,7 @@
 // database passes through these cleaners; the browser is never trusted.
 
 import { id, LOST_REASONS } from './seed.js';
-import { computeProgram, computeProposal, toCents } from '../../public/js/proposal-calc.js';
+import { computeProgram, computeProposal, toCents, simpleQuote } from '../../public/js/proposal-calc.js';
 
 export const COLLECTIONS = ['accounts', 'contacts', 'properties', 'deals', 'activities', 'tasks', 'services', 'neighborhoods', 'agreements', 'expenses'];
 
@@ -160,6 +160,8 @@ const cleanProgram = (p) => ({
 export function cleanProposalData(d) {
   return {
     title: str(d?.title, 160) || 'Property Maintenance Proposal',
+    // 'simple' = one-page quote (dates, frequency, scope, per-visit price); 'full' = the complete proposal.
+    format: d?.format === 'simple' ? 'simple' : 'full',
     intro: text(d?.intro, 6000),
     recipient: { name: str(d?.recipient?.name, 120), email: str(d?.recipient?.email, 160).toLowerCase(), title: str(d?.recipient?.title, 80) },
     company: { name: str(d?.company?.name, 140) },
@@ -173,6 +175,14 @@ export function cleanProposalData(d) {
 /** What a customer may see: no costs, margins, internal notes or ids of other records. */
 export function publicProposal(p, version, business) {
   const d = version.data;
+  if (d.format === 'simple') {
+    // A simple quote shows only dates, frequency, scope and per-visit price: no totals or terms.
+    return {
+      format: 'simple', number: p.number, title: d.title, intro: d.intro, recipient: { name: d.recipient.name, title: d.recipient.title }, company: d.company, property: d.property,
+      validUntil: d.validUntil, programs: simpleQuote(d), version: version.n, preparedAt: version.lockedAt || version.createdAt,
+      business: { name: business.name, owner: business.owner, email: business.email, phone: business.phone, website: business.website, serviceAreas: business.serviceAreas },
+    };
+  }
   const programs = d.programs.map((prog) => {
     const t = computeProgram(prog);
     const itemized = prog.pricingDisplay === 'itemized';

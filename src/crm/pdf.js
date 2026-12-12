@@ -7,7 +7,7 @@
 import { PDFDocument, rgb, degrees } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import * as F from './fonts.js';
-import { computeProgram, money, qtyText, FREQUENCIES, PROGRAM_KINDS, BILLING } from '../../public/js/proposal-calc.js';
+import { computeProgram, money, qtyText, FREQUENCIES, PROGRAM_KINDS, BILLING, simpleQuote } from '../../public/js/proposal-calc.js';
 
 const C = {
   ink: rgb(0.078, 0.11, 0.09), muted: rgb(0.37, 0.41, 0.38), green: rgb(0.11, 0.26, 0.16), dark: rgb(0.055, 0.133, 0.086),
@@ -19,6 +19,7 @@ const clean = (s) => String(s ?? '').replace(/\t/g, ' ').replace(/[^\x20-\x7E -
 
 export async function renderProposalPdf({ proposal, version, business, draft = false }) {
   const data = version.data;
+  if (data.format === 'simple') return renderSimpleQuotePdf({ proposal, version, business, draft });
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const font = {};
@@ -298,6 +299,146 @@ export async function renderProposalPdf({ proposal, version, business, draft = f
     else pg.drawText(n, { x: W - M - font.sans.widthOfTextAtSize(n, 7.5) - 150, y: 28, size: 7.5, font: font.sans, color: C.muted });
   });
   return doc.save();
+}
+
+// ---------------------------------------------------------------- simple quote
+// One page, always: header, executive summary, then dates, visit frequency,
+// scope of work and the per-visit price. No contract value, terms or
+// signature block. If the text runs long, the type steps down until it fits.
+export async function renderSimpleQuotePdf({ proposal, version, business, draft = false }) {
+  for (const [scale, short] of [[1, false], [0.93, false], [0.86, false], [0.8, false], [0.74, false], [0.68, false], [0.68, true]]) {
+    const r = await layoutSimple({ proposal, version, business, draft, scale, short });
+    if (r.fits || short) return r.doc.save();
+  }
+}
+
+async function layoutSimple({ proposal, version, business, draft, scale: k, short }) {
+  const data = version.data;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = {};
+  for (const f of ['serif', 'serif_semibold', 'serif_italic', 'sans', 'sans_semibold', 'script']) font[f] = await doc.embedFont(Buffer.from(F[f], 'base64'), { subset: true });
+  const who = data.company?.name || data.recipient?.name || '';
+  doc.setTitle(`${data.title} — ${proposal.number}`);
+  doc.setAuthor(business.name);
+  doc.setCreator(`${business.name} quotes`);
+  doc.setSubject(`Quote ${proposal.number} for ${who}`);
+  const page = doc.addPage([W, H]);
+  const BOTTOM = 66;
+  let fits = true;
+  const wrap = (t, f, size, width) => wrapLines(t, f, size, width);
+  const label = (t, x, yy, color = C.gold, size = 7) => page.drawText(clean(t).toUpperCase(), { x, y: yy, size, font: font.sans_semibold, color, characterSpacing: 1 });
+  let y;
+  const text = (t, { f = font.sans, size = 10, color = C.ink, x = M, width = CW, lead = 1.42, after = 4 } = {}) => {
+    size *= k;
+    for (const l of wrap(t, f, size, width)) {
+      if (y - size < BOTTOM) { fits = false; return; }
+      page.drawText(l, { x, y: y - size, size, font: f, color });
+      y -= size * lead;
+    }
+    y -= after * k;
+  };
+  const heading = (t) => {
+    y -= 10 * k;
+    page.drawText(clean(t), { x: M, y: y - 14 * k, size: 14 * k, font: font.serif_semibold, color: C.dark });
+    y -= 20 * k;
+    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: C.gold });
+    y -= 9 * k;
+  };
+
+  // header band
+  const HB = 112;
+  page.drawRectangle({ x: 0, y: H - HB, width: W, height: HB, color: C.dark });
+  page.drawText('Curb Appeal', { x: M, y: H - 64, size: 32, font: font.script, color: C.cream, rotate: degrees(3) });
+  label('Franklin · Brentwood · Nashville', M + 4, H - 84, rgb(0.85, 0.76, 0.57));
+  const info = [`Quote ${proposal.number}`, `Prepared ${fmtDate((version.lockedAt || version.createdAt || '').slice(0, 10))}`, data.validUntil ? `Valid until ${fmtDate(data.validUntil)}` : ''].filter(Boolean);
+  info.forEach((t, i) => page.drawText(clean(t), { x: W - M - font.sans.widthOfTextAtSize(clean(t), 9), y: H - 50 - i * 14, size: 9, font: i ? font.sans : font.sans_semibold, color: i ? rgb(0.76, 0.81, 0.77) : C.cream }));
+
+  y = H - HB - 26;
+  text(data.title || 'Service Quote', { f: font.serif_semibold, size: 22, color: C.dark, lead: 1.15, after: 3 });
+  const prop = data.property || {};
+  const addr = [prop.address, [prop.city, prop.state].filter(Boolean).join(', ') + (prop.zip ? ` ${prop.zip}` : '')].map((x) => (x || '').trim()).filter(Boolean).join(', ');
+  text([`Prepared for ${who}`, addr].filter(Boolean).join(' · '), { f: font.serif_italic, size: 12, color: C.gold, after: 2 });
+
+  if (String(data.intro || '').trim()) {
+    heading('Executive Summary');
+    for (const para of String(data.intro).split(/\n{2,}/).map((x) => x.trim()).filter(Boolean)) text(para, { size: 10, after: 5 });
+  }
+
+  const programs = simpleQuote(data);
+  for (const g of programs) {
+    heading(programs.length > 1 ? g.name || 'Service' : 'Your Service');
+    if (g.description && !short) text(g.description, { size: 9.5, color: C.muted, after: 6 });
+    // three tiles: starts, ends, frequency
+    const gap = 10;
+    const tw = (CW - gap * 2) / 3;
+    const tiles = [['Service starts', fmtDate(g.startDate) || 'To be scheduled'], ['Service ends', fmtDate(g.endDate) || 'To be scheduled'], ['Visit frequency', g.frequency || 'As scheduled']];
+    const vs = 12 * k;
+    const lines = tiles.map(([, v]) => wrap(v, font.serif_semibold, vs, tw - 20));
+    const th = 22 * k + Math.max(...lines.map((l) => l.length)) * vs * 1.25 + 8 * k;
+    if (y - th < BOTTOM) fits = false;
+    tiles.forEach(([l], i) => {
+      const x = M + i * (tw + gap);
+      page.drawRectangle({ x, y: y - th, width: tw, height: th, color: C.cream });
+      label(l, x + 10, y - 13 * k, C.gold, 6.5 * k + 0.5);
+      lines[i].forEach((ln, j) => page.drawText(ln, { x: x + 10, y: y - 22 * k - vs - j * vs * 1.25, size: vs, font: font.serif_semibold, color: C.dark }));
+    });
+    y -= th + 12 * k;
+
+    // scope of work
+    label('Scope of work', M, y - 7 * k, C.gold, 7 * k + 0.5);
+    y -= 15 * k;
+    for (const it of g.scope) {
+      if (y - 12 * k < BOTTOM) { fits = false; break; }
+      page.drawCircle({ x: M + 3, y: y - 6 * k, size: 1.8, color: C.gold });
+      const head = it.name + (it.frequency ? ` (${it.frequency})` : '');
+      const body = !short && it.description ? `${head} — ${it.description}` : head;
+      // bold name, regular description: wrap as one run, bold the leading name on the first line
+      const size = 10 * k;
+      const ls = wrap(body, font.sans_semibold, size, CW - 14);
+      ls.forEach((l, j) => {
+        if (y - size < BOTTOM) { fits = false; return; }
+        if (j === 0 && l.startsWith(head)) {
+          page.drawText(clean(head), { x: M + 12, y: y - size, size, font: font.sans_semibold, color: C.ink });
+          const rest = l.slice(head.length);
+          if (rest) page.drawText(rest, { x: M + 12 + font.sans_semibold.widthOfTextAtSize(clean(head), size), y: y - size, size, font: font.sans, color: C.muted });
+        } else page.drawText(l, { x: M + 12, y: y - size, size, font: font.sans, color: C.muted });
+        y -= size * 1.4;
+      });
+      y -= 2 * k;
+    }
+    y -= 6 * k;
+
+    // price
+    const rows = g.prices.length ? g.prices : [{ label: 'Per visit', detail: '', cents: null }];
+    const rh = 26 * k;
+    const bh = rows.length * rh + 12 * k + (g.taxNote ? 12 * k : 0);
+    if (y - bh < BOTTOM) fits = false;
+    page.drawRectangle({ x: M, y: y - bh, width: CW, height: bh, color: C.dark });
+    rows.forEach((r, i) => {
+      const yy = y - 6 * k - (i + 1) * rh + 8 * k;
+      const big = i === 0;
+      page.drawText(clean(r.label), { x: M + 14, y: yy, size: (big ? 12 : 10.5) * k, font: font.sans_semibold, color: C.cream });
+      if (r.detail) page.drawText(clean(r.detail).slice(0, 80), { x: M + 14 + font.sans_semibold.widthOfTextAtSize(clean(r.label), (big ? 12 : 10.5) * k) + 8, y: yy, size: 9 * k, font: font.sans, color: rgb(0.76, 0.81, 0.77) });
+      const v = money(r.cents, { blank: 'TBD' });
+      const vsz = (big ? 22 : 15) * k;
+      page.drawText(v, { x: W - M - 14 - font.serif_semibold.widthOfTextAtSize(v, vsz), y: yy - 2, size: vsz, font: font.serif_semibold, color: rgb(0.85, 0.76, 0.57) });
+    });
+    if (g.taxNote) page.drawText(clean(g.taxNote), { x: M + 14, y: y - bh + 8 * k, size: 8 * k, font: font.sans, color: rgb(0.76, 0.81, 0.77) });
+    y -= bh + 8 * k;
+  }
+
+  // closing line
+  y -= 6 * k;
+  const reach = [business.phone && `call or text ${business.phone}`, business.email && `email ${business.email}`].filter(Boolean).join(', or ');
+  text(`Ready to get started? ${reach ? `Just ${reach}.` : 'Just reply to this quote.'}${business.owner ? ` Thank you, ${business.owner}` : ''}`, { f: font.serif_italic, size: 11, color: C.dark, after: 0 });
+
+  // footer
+  const foot = [business.name, business.phone, business.email, business.website?.replace(/^https?:\/\//, '')].filter(Boolean).join('  ·  ');
+  page.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.4, color: C.line });
+  page.drawText(clean(foot), { x: M, y: 28, size: 7.5, font: font.sans, color: C.muted });
+  if (draft) page.drawText('DRAFT', { x: W - M - font.sans_semibold.widthOfTextAtSize('DRAFT', 8), y: 28, size: 8, font: font.sans_semibold, color: C.gold });
+  return { doc, fits };
 }
 
 // ---------------------------------------------------------------- invoices

@@ -2,7 +2,7 @@
 
 import { $, $$, api, esc, icon, toast, modal, confirmBox, money, fmtDate, ago, popMenu, centsInput, toCents, toQty, qtyText, today, addDays, download, fileToBase64 } from '../ui.js';
 import { S, load, get, accName, contactName, contactsOf, propertiesOf, curVersion, lockedVersion, proposalTotals, proposalStatus, PROPOSAL_STATUS } from '../state.js';
-import { computeProgram, computeProposal, sendBlockers, FREQUENCIES, PROGRAM_KINDS, BILLING, monthsBetween, weeklyVisits } from '/js/proposal-calc.js';
+import { computeProgram, computeProposal, sendBlockers, simpleQuote, FREQUENCIES, PROGRAM_KINDS, BILLING, monthsBetween, weeklyVisits } from '/js/proposal-calc.js';
 import { newQuote, editRecord } from '../forms.js';
 
 export function render(el, ctx) {
@@ -125,7 +125,7 @@ function builder(el, id) {
           <label class="f"><span>Contract end</span>${inp(`${k}.endDate`, prog.endDate, { type: 'date', t: 'struct' })}</label>
           ${prog.kind === 'one_time' ? '<div></div>' : `<label class="f"><span>Contract months</span>${inp(`${k}.months`, prog.months, { type: 'number', t: 'int', ph: autoMonths ? `${autoMonths} from dates` : '' })}${autoMonths && prog.months && autoMonths !== prog.months ? `<div class="small" style="color:var(--amber)">Dates span ${autoMonths} months</div>` : ''}</label>`}
           <label class="f full"><span>Program description (shown to the customer)</span>${area(`${k}.description`, prog.description, 3)}</label>
-          <label class="f"><span>Customer sees</span>${sel(`${k}.pricingDisplay`, prog.pricingDisplay, [['summary', 'Scope + one fixed monthly payment'], ['itemized', 'Individual line-item prices']])}</label>
+          ${data.format === 'simple' ? '<div></div>' : ''}<label class="f"${data.format === 'simple' ? ' hidden' : ''}><span>Customer sees</span>${sel(`${k}.pricingDisplay`, prog.pricingDisplay, [['summary', 'Scope + one fixed monthly payment'], ['itemized', 'Individual line-item prices']])}</label>
           <label class="f"><span>Discount</span><div class="row" style="flex-wrap:nowrap">${sel(`${k}.discount.type`, prog.discount?.type || '', [['', 'None'], ['percent', '%'], ['amount', '$']], { struct: true })}${prog.discount?.type === 'percent' ? inp(`${k}.discount.bps`, prog.discount.bps ? prog.discount.bps / 100 : '', { t: 'bps', ph: '10' }) : prog.discount?.type === 'amount' ? moneyIn(`${k}.discount.cents`, prog.discount.cents) : ''}</div></label>
           <label class="f"><span>Tax rate %</span>${inp(`${k}.taxBps`, prog.taxBps ? prog.taxBps / 100 : '', { t: 'bps', ph: '0' })}</label>
         </div>
@@ -157,12 +157,24 @@ function builder(el, id) {
       </div></div>`;
   }
 
+  // What the customer will see on a simple quote, worked out live from the lines below.
+  function simpleHint() {
+    const qs = simpleQuote(data);
+    const opt = data.programs.some((pr) => (pr.lineItems || []).some((i) => i.billing === 'optional'));
+    return `<div class="simple-hint"><div class="flabel">The customer sees</div>${qs.map((g) => `<div class="sq-row"><span><strong>${esc(fmtDate(g.startDate) || 'Start date?')} – ${esc(fmtDate(g.endDate) || 'end date?')}</strong> · ${esc(g.frequency || 'frequency?')} · ${g.scope.length} service${g.scope.length === 1 ? '' : 's'} in the scope</span><span>${g.prices.map((x) => `${esc(x.label)} <strong>${money(x.cents, { blank: '—' })}</strong>`).join(' · ') || 'Add a service with a price'}</span></div>`).join('')}
+      <div class="small muted">Each line below is a scope item; its description is shown under it. The per-visit price is the unit price of the lines billed "In program price" (included lines add no cost).${opt ? ' Optional lines are left off a simple quote.' : ''}</div></div>`;
+  }
+
   function mainHtml() {
     const acc = get('accounts', p.accountId);
     const cons = contactsOf(p.accountId);
     const props = propertiesOf(p.accountId);
+    const simple = data.format === 'simple';
     return `
       ${locked ? `<div class="locked-note" style="margin-bottom:12px">${icon('lock')} Version ${v.n} is finalized and locked${p.status === 'signed' ? ' and signed' : ''}. ${p.status === 'signed' ? '' : 'To change anything, use <strong>Revise</strong>; any open DocuSign request is cancelled.'}</div>` : ''}
+      <div class="fmt-pick" role="radiogroup" aria-label="Quote format">
+        ${[['simple', 'Simple one-page quote', 'Executive summary, start and end dates, visit frequency, scope of work and the per-visit price. Nothing else.'], ['full', 'Full proposal', 'Everything: monthly payments, contract value, terms and a signature page.']].map(([k, t, d]) => `<label class="fmt${simple === (k === 'simple') ? ' on' : ''}"><input type="radio" name="fmt" data-k="format" data-t="str" data-struct value="${k}"${simple === (k === 'simple') ? ' checked' : ''}${dis}><strong>${t}</strong><span>${d}</span></label>`).join('')}
+      </div>
       <section class="sec"><div class="sh"><span class="no">01</span><h3>Customer &amp; property</h3></div><div class="sb"><div class="grid3">
         <label class="f span2"><span>Proposal title</span>${inp('title', data.title)}</label>
         <label class="f"><span>Proposal valid until</span>${inp('validUntil', data.validUntil, { type: 'date' })}</label>
@@ -170,7 +182,7 @@ function builder(el, id) {
         <label class="f"><span>Contact</span><div class="row" style="flex-wrap:nowrap"><select class="in" data-ref="contactId"${dis}><option value="">—</option>${cons.map((c) => `<option value="${c.id}"${c.id === p.contactId ? ' selected' : ''}>${esc(contactName(c))}${c.email ? ` · ${esc(c.email)}` : ''}</option>`).join('')}</select>${locked ? '' : `<button type="button" class="btn icon" title="New contact" data-new-contact>${icon('plus')}</button>`}</div></label>
         <label class="f"><span>Service property</span><div class="row" style="flex-wrap:nowrap"><select class="in" data-ref="propertyId"${dis}><option value="">—</option>${props.map((x) => `<option value="${x.id}"${x.id === p.propertyId ? ' selected' : ''}>${esc(x.address || x.label)}</option>`).join('')}</select>${locked ? '' : `<button type="button" class="btn icon" title="New property" data-new-property>${icon('plus')}</button>`}</div></label>
         <label class="f"><span>Recipient name *</span>${inp('recipient.name', data.recipient.name, { cls: data.recipient.name ? '' : 'missing' })}</label>
-        <label class="f"><span>Recipient email *</span>${inp('recipient.email', data.recipient.email, { type: 'email', cls: /@/.test(data.recipient.email) ? '' : 'missing' })}</label>
+        <label class="f"><span>Recipient email${simple ? '' : ' *'}</span>${inp('recipient.email', data.recipient.email, { type: 'email', cls: simple || /@/.test(data.recipient.email) ? '' : 'missing' })}</label>
         <label class="f"><span>Recipient title</span>${inp('recipient.title', data.recipient.title)}</label>
         <label class="f"><span>Company name on proposal</span>${inp('company.name', data.company.name, { ph: acc?.kind === 'residential' ? 'Leave blank for a homeowner' : '' })}</label>
         <label class="f span2"><span>Service address *</span>${inp('property.address', data.property.address, { cls: data.property.address ? '' : 'missing' })}</label>
@@ -179,14 +191,14 @@ function builder(el, id) {
         <label class="f"><span>ZIP</span>${inp('property.zip', data.property.zip)}</label>
       </div></div></section>
       <section class="sec" style="margin-top:12px"><div class="sh"><span class="no">02</span><h3>Executive summary</h3></div><div class="sb">${area('intro', data.intro, 6, 'A short, personal introduction: what the customer gets and why it matters to them.')}</div></section>
-      <section class="sec" style="margin-top:12px"><div class="sh"><span class="no">03</span><h3>Maintenance program, scope &amp; pricing</h3>${locked ? '' : `<div class="grow"></div><button type="button" class="btn sm" data-add-prog>${icon('plus')}Add program</button>`}</div><div class="sb">${data.programs.map(programHtml).join('') || '<div class="empty">No programs yet.</div>'}</div></section>
-      <section class="sec" style="margin-top:12px"><div class="sh"><span class="no">04</span><h3>Terms</h3>${locked ? '' : '<div class="grow"></div><button type="button" class="btn sm" data-defaults>Reset to defaults</button>'}</div><div class="sb stack">
+      <section class="sec" style="margin-top:12px"><div class="sh"><span class="no">03</span><h3>${simple ? 'Service, scope &amp; per-visit price' : 'Maintenance program, scope &amp; pricing'}</h3>${locked ? '' : `<div class="grow"></div><button type="button" class="btn sm" data-add-prog>${icon('plus')}Add program</button>`}</div><div class="sb">${simple ? simpleHint() : ''}${data.programs.map(programHtml).join('') || '<div class="empty">No programs yet.</div>'}</div></section>
+      ${simple ? '' : `<section class="sec" style="margin-top:12px"><div class="sh"><span class="no">04</span><h3>Terms</h3>${locked ? '' : '<div class="grow"></div><button type="button" class="btn sm" data-defaults>Reset to defaults</button>'}</div><div class="sb stack">
         <label class="f"><span>Payment terms</span>${area('paymentTerms', data.paymentTerms, 3)}</label>
         <label class="f"><span>Weather and scheduling provisions</span>${area('weather', data.weather, 3)}</label>
         <label class="f"><span>Scope exclusions</span>${area('exclusions', data.exclusions, 3)}</label>
         <label class="f"><span>Terms and conditions</span>${area('terms', data.terms, 9)}</label>
         <div class="small faint">${esc(S.data.settings.proposalDefaults.legalNote || '')}</div>
-      </div></section>`;
+      </div></section>`}`;
   }
 
   function asideHtml() {
@@ -207,7 +219,8 @@ function builder(el, id) {
         ${locked && p.status !== 'void' ? sentBox(p) : ''}
         ${locked && p.status !== 'signed' && p.status !== 'void' ? `<button class="btn" data-act="revise">${icon('pen')}Revise (new version)</button>` : ''}
       </div></div>
-      <div class="panel"><div class="hd"><h2>Investment</h2></div><div class="bd"><div class="totals">
+      ${data.format === 'simple' ? `<div class="panel"><div class="hd"><h2>Customer sees</h2><div class="tools"><span class="b outline">One page</span></div></div><div class="bd"><div class="totals">${simpleQuote(data).map((g) => g.prices.map((x) => `<div class="l"><span>${esc(x.label)}${x.detail ? ` <span class="small muted">${esc(x.detail)}</span>` : ''}</span><strong class="num">${money(x.cents, { blank: '—' })}</strong></div>`).join('')).join('')}</div></div></div>` : ''}
+      <div class="panel"><div class="hd"><h2>${data.format === 'simple' ? 'Totals (internal)' : 'Investment'}</h2></div><div class="bd"><div class="totals">
         ${all.programs.map(({ program, totals: t }) => `<div class="small muted" style="margin-top:4px">${esc(program.name)}</div>
           ${t.schedule ? `<div class="l"><span>${program.kind === 'retainer' ? 'Monthly retainer' : 'Monthly payment'}</span><strong class="num">${money(t.schedule.regular)}</strong></div><div class="l small muted"><span>${t.schedule.even ? `${t.schedule.months} payments` : `${t.schedule.months - 1} × ${money(t.schedule.regular)} + final ${money(t.schedule.last)}`}</span></div>` : ''}
           ${t.oneTimeTotal ? `<div class="l"><span>One-time</span><span class="num">${money(t.oneTimeTotal)}</span></div>` : ''}
@@ -221,7 +234,8 @@ function builder(el, id) {
           <div class="l int"><span>Estimated gross profit</span><span class="num">${money(all.grossProfit)}</span></div>
           <div class="l int"><span>Margin</span><span class="num">${!all.costTotal ? 'Add costs ($) to see margin' : all.contractValue ? `${Math.round((all.grossProfit / Math.max(1, all.contractValue - all.programs.reduce((s, x) => s + x.totals.tax, 0))) * 100)}%` : '—'}</span></div></div>
       </div></div></div>
-      ${locked ? `<div class="panel"><div class="hd"><h2>Signature</h2><div class="tools">${ds?.configured ? `<span class="b green">DocuSign ${esc(ds.environment)}</span>` : '<span class="b amber">DocuSign not connected</span>'}</div></div><div class="bd stack small">
+      ${locked && data.format === 'simple' ? `<div class="panel"><div class="hd"><h2>Acceptance</h2></div><div class="bd small">A simple quote has no signature page: the customer says yes by phone, text or email. When they do, move the deal to <strong>Confirmed</strong> in the pipeline. To collect a signature instead, choose <strong>Revise</strong> and switch it to a full proposal.</div></div>` : ''}
+      ${locked && data.format !== 'simple' ? `<div class="panel"><div class="hd"><h2>Signature</h2><div class="tools">${ds?.configured ? `<span class="b green">DocuSign ${esc(ds.environment)}</span>` : '<span class="b amber">DocuSign not connected</span>'}</div></div><div class="bd stack small">
         ${p.status === 'signed' ? `<div><strong>Signed ${esc(fmtDate(p.signature.signedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}</strong> by ${esc(p.signature.signerName || p.signature.signerEmail)}<div class="muted">${p.signature.method === 'docusign' ? 'Automated: completion verified with DocuSign' : 'Manual DocuSign: recorded by you'}</div></div>
           <div class="row"><button class="btn sm" data-act="signed-doc">${icon('pdf')}Executed agreement</button>${p.signature.certKey ? `<button class="btn sm" data-act="cert-doc">Certificate</button>` : ''}</div>` : ''}
         ${p.status !== 'signed' && ds?.configured ? `<div>${env?.id ? `Envelope <code>${esc(env.id.slice(0, 8))}…</code>: <strong>${esc(env.status)}</strong>${env.versionN !== lockedV?.n ? ' (older version)' : ''}` : 'The DocuSign envelope is created from this exact PDF when the customer chooses <em>Review and Sign</em>, or now:'}</div>
@@ -246,6 +260,8 @@ function builder(el, id) {
       const t = computeProgram(prog);
       t.items.forEach((it, j) => { const c = $(`[data-amt="${i}.${j}"]`, el); if (c) c.textContent = it.billing === 'included' ? '—' : money(it.amount, { blank: '—' }); });
     });
+    const hint = $('.simple-hint', el);
+    if (hint) hint.outerHTML = simpleHint();
     paintAside();
   }
   const refreshRecord = async () => { await load(); p = get('proposals', id); v = curVersion(p); data = structuredClone(v.data); locked = Boolean(v.lockedAt); paint(); };
@@ -267,7 +283,7 @@ function builder(el, id) {
     // Dates: redrawing mid-typing throws away a half-typed year (2 → 20 → 202 → 2027),
     // so a date only redraws the form once you leave the field (see focusout below).
     if (t.type === 'date') { t.dataset.dirty = '1'; paintAside(); touch(); return; }
-    if (t.dataset.struct !== undefined || ty === 'struct' || ty === 'bool') { if (t.dataset.k.endsWith('.kind')) adaptKind(t.dataset.k); syncAuto(); paintMain(); }
+    if (t.dataset.struct !== undefined || ty === 'struct' || ty === 'bool') { if (t.dataset.k.endsWith('.kind')) adaptKind(t.dataset.k); syncAuto(); paintMain(); paintAside(); }
     else if (/\.(qty|unitCents|cost\.\w+|cents|bps|taxBps|months|hourlyCents)$/.test(t.dataset.k) || ty === 'money' || ty === 'bps') liveAmounts();
     else if (t.dataset.k === 'title') { $('h1', el).textContent = `${p.number} · ${data.title}`; paintAside(); }
     else paintAside();

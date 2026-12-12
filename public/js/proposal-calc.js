@@ -178,7 +178,8 @@ export function sendBlockers(data) {
   const out = [];
   const r = data.recipient || {};
   if (!r.name) out.push('Recipient name');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email || '')) out.push('Recipient email address');
+  // A simple quote can be texted as a PDF, so the email is only needed for full proposals.
+  if (data.format !== 'simple' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email || '')) out.push('Recipient email address');
   if (!data.property?.address) out.push('Service property address');
   if (!data.programs?.length) out.push('At least one program');
   for (const p of data.programs || []) {
@@ -193,3 +194,52 @@ export function sendBlockers(data) {
   if (!data.validUntil) out.push('Proposal expiration date');
   return out;
 }
+
+// ---------------------------------------------------------------- simple quotes
+// A simple quote is one page: dates, how often we come, the scope of work and
+// the price per visit. No contract value, payment schedule or terms.
+
+/** Frequencies whose unit price is a price per visit. */
+const VISIT_FREQS = ['weekly', 'biweekly', 'monthly', 'per_visit', 'twice_season', 'quarterly', 'seasonal', 'annual', 'as_needed', 'included'];
+
+export function simpleProgram(program) {
+  const t = computeProgram(program);
+  const shown = t.items.filter((i) => i.billing !== 'optional');
+  const recurring = shown.filter((i) => i.billing === 'recurring');
+  // Percent discounts come straight off each visit price; a dollar discount is shown on its own line.
+  const pct = program.discount?.type === 'percent' && Number.isInteger(program.discount.bps) ? program.discount.bps : 0;
+  const off = (c) => (c == null ? null : c - Math.round(c * pct / 10000));
+  const groups = [];
+  for (const it of recurring) {
+    const key = it.frequency || 'per_visit';
+    let g = groups.find((x) => x.key === key);
+    if (!g) groups.push((g = { key, cents: 0, missing: false, names: [] }));
+    if (it.unitCents == null) g.missing = true; else g.cents += it.unitCents;
+    g.names.push(it.name);
+  }
+  // Most-used visit frequency first.
+  groups.sort((a, b) => b.names.length - a.names.length);
+  const freqLabel = (g) => {
+    const note = recurring.find((i) => (i.frequency || 'per_visit') === g.key && i.frequencyNote)?.frequencyNote;
+    return note || FREQUENCIES[g.key] || '';
+  };
+  const prices = groups.map((g) => ({
+    label: g.key === 'hourly' ? 'Per hour' : g.key === 'once' ? 'One visit' : VISIT_FREQS.includes(g.key) ? 'Per visit' : 'Price',
+    detail: groups.length > 1 ? `${freqLabel(g)}: ${g.names.join(', ')}` : '',
+    cents: g.missing ? null : off(g.cents),
+  }));
+  for (const it of shown.filter((i) => i.billing === 'one_time')) prices.push({ label: 'One time', detail: it.name, cents: off(it.amount ?? it.unitCents) });
+  if (program.discount?.type === 'amount' && Number.isInteger(program.discount.cents) && program.discount.cents > 0) prices.push({ label: 'Discount', detail: '', cents: -program.discount.cents });
+  return {
+    name: program.name,
+    description: program.description || '',
+    startDate: program.startDate || '',
+    endDate: program.endDate || '',
+    frequency: groups.length ? groups.map(freqLabel).filter(Boolean).join(' · ') : (program.handyman?.visitFrequency || ''),
+    scope: shown.map((i) => ({ name: i.name, description: i.description || '', frequency: groups.length + (shown.some((x) => x.billing === 'one_time') ? 1 : 0) > 1 ? (i.billing === 'recurring' ? (i.frequencyNote || FREQUENCIES[i.frequency] || '') : i.billing === 'one_time' ? 'One time' : 'Included') : '' })),
+    prices,
+    taxNote: t.taxBps ? `Plus ${(t.taxBps / 100).toFixed(2).replace(/\.?0+$/, '')}% sales tax` : '',
+  };
+}
+
+export const simpleQuote = (data) => (data.programs || []).map(simpleProgram);

@@ -358,3 +358,13 @@ iframe.mail { width: 100%; height: 60vh; border: 1px solid var(--line); border-r
 
 /* Restored form drafts */
 .draft-note { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #fbf4e2; border: 1px solid #ecd9a6; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; font-size: 13px; }
+
+/* quote format picker + simple-quote hint */
+.fmt-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.fmt-pick .fmt { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 12px 40px; position: relative; border: 1px solid var(--line2); border-radius: var(--r); background: #fff; cursor: pointer; }
+.fmt-pick .fmt input { position: absolute; left: 14px; top: 14px; margin: 0; accent-color: var(--g7, #1c4229); }
+.fmt-pick .fmt span { font-size: 12px; color: var(--ink2); line-height: 1.4; }
+.fmt-pick .fmt.on { border-color: var(--g7, #1c4229); box-shadow: 0 0 0 1px var(--g7, #1c4229) inset; background: #f7f5ee; }
+.simple-hint { background: #f7f5ee; border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin-bottom: 12px; }
+.simple-hint .sq-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; margin: 4px 0 6px; }
+@media (max-width: 860px) { .fmt-pick { grid-template-columns: 1fr; } }

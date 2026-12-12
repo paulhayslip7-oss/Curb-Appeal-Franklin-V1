@@ -5,7 +5,11 @@ import crypto from 'node:crypto';
 import { createDb } from './db.js';
 import { id as newId, LEGACY_STAGES, LOST_REASONS } from './seed.js';
 import { COLLECTIONS, cleanFields, requiredError, newRecord, cleanProposalData, publicProposal, agreementStatus, findDuplicates, isEmail, expenseTotal, EXPENSE_CATEGORIES } from './model.js';
-import { computeProgram, computeProposal, sendBlockers, money } from '../../public/js/proposal-calc.js';
+import { computeProgram, computeProposal, sendBlockers, money, simpleQuote } from '../../public/js/proposal-calc.js';
+
+// "$55.00 per visit" (or each price, if a quote has several) for emails about a simple quote.
+const simplePerVisit = (data) => simpleQuote(data).flatMap((g) => g.prices).filter((x) => x.cents != null)
+  .map((x) => `${money(x.cents)} ${x.label.toLowerCase()}${x.detail ? ` (${x.detail})` : ''}`).join(' · ');
 import { renderProposalPdf } from './pdf.js';
 import { createDocusign, verifyConnectSignature, DocusignError } from './docusign.js';
 import { createMailer, templates } from './email.js';
@@ -215,7 +219,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       // Close the deal only when every required agreement on it is signed.
       const deal = find(d, 'deals', p.dealId);
       if (deal) {
-        const required = d.proposals.filter((x) => x.dealId === deal.id && x.required !== false && !x.archived && x.status !== 'void');
+        const required = d.proposals.filter((x) => x.dealId === deal.id && needsSignature(x) && x.status !== 'void');
         if (required.every((x) => x.status === 'signed')) {
           setStage(d, deal, 'closed_won', method === 'docusign' ? 'docusign' : 'owner (manual signature)', { force: true });
           deal.monthlyCents = d.agreements.filter((a) => a.dealId === deal.id).reduce((s, a) => s + (a.monthlyCents || 0), 0);
@@ -288,6 +292,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
     const p = must(d, 'proposals', proposalId, 'Proposal');
     const v = lockedVersion(p);
     if (!v) bad('This proposal has not been finalized.', 409);
+    if (v.data.format === 'simple') bad('Simple quotes have no signature page. Switch it to a full proposal (Revise) to sign through DocuSign, or record the yes with "Mark as signed".', 409);
     if (p.envelope?.id && p.envelope.versionN === v.n && !['voided', 'declined'].includes(p.envelope.status)) return { envelope: p.envelope, version: v, proposal: p };
     const file = await store.getBlob(v.pdfKey);
     if (!file) bad('The final PDF is missing; finalize the proposal again.', 500);
@@ -345,12 +350,16 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
     if (p.link.expiresAt < nowIso() && p.status !== 'signed') bad('This proposal link has expired. Please contact Curb Appeal for a new link.', 410);
     return { d, p };
   }
+  // Full proposals are signed; a simple quote is accepted by phone or email, so it never holds up Confirmed.
+  const needsSignature = (p) => p.required !== false && !p.archived && currentVersion(p).data.format !== 'simple';
   const publicState = (p) => {
     const v = lockedVersion(p);
     const cur = currentVersion(p);
     const revising = cur && !cur.lockedAt && p.status !== 'signed';
     const expired = v?.data.validUntil && v.data.validUntil < today() && p.status !== 'signed';
-    return { v, revising, expired, canSign: Boolean(v) && !revising && !expired && ['ready', 'sent', 'viewed', 'awaiting_signature'].includes(p.status) && !p.archived };
+    // Simple quotes have no signature page: the customer says yes by phone, text or email.
+    const simple = v?.data.format === 'simple';
+    return { v, revising, expired, simple, canSign: Boolean(v) && !simple && !revising && !expired && ['ready', 'sent', 'viewed', 'awaiting_signature'].includes(p.status) && !p.archived };
   };
   const ticketSecret = async () => `${await getSecret()}:proposal-sign`;
 
@@ -462,7 +471,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
           dl.lostReasonCode = code;
           dl.lostReason = String(b.lostReason || '').slice(0, 300);
         }
-        if (st.kind === 'won' && d.proposals.some((p) => p.dealId === id && !p.archived && p.required !== false && p.status !== 'signed')) {
+        if (st.kind === 'won' && d.proposals.some((p) => p.dealId === id && needsSignature(p) && p.status !== 'signed')) {
           if (b.confirmUnsigned !== true) bad('This deal has unsigned required proposals. Confirm to mark it Confirmed anyway.', 409, { needsConfirm: true });
         }
         setStage(d, dl, b.stageId, 'owner', { force: true });
@@ -585,7 +594,7 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
         const pd = d.settings.proposalDefaults;
         const kind = ['seasonal', 'annual', 'monthly', 'retainer', 'hourly', 'one_time', 'per_service'].includes(b.kind) ? b.kind : 'seasonal';
         const base = b.copyFrom ? structuredClone(currentVersion(must(d, 'proposals', b.copyFrom, 'Proposal')).data) : {
-          title: b.title || 'Property Maintenance Proposal', intro: '',
+          title: b.title || (b.format === 'simple' ? 'Service Quote' : 'Property Maintenance Proposal'), format: b.format === 'simple' ? 'simple' : 'full', intro: '',
           recipient: { name: contact ? `${contact.firstName} ${contact.lastName}`.trim() : '', email: contact?.email || '', title: contact?.title || '' },
           company: { name: acc.kind === 'commercial' ? acc.name : '' },
           property: { address: prop?.address || '', city: prop?.city || '', state: prop?.state || 'TN', zip: prop?.zip || '' },
@@ -650,8 +659,9 @@ export function createCrm({ store, env, requireAdmin, getSecret, security, fetch
       const v = lockedVersion(p);
       if (!v || currentVersion(p) !== v) bad('Finalize the proposal before sending it.', 409);
       if (!p.link?.token || p.link.revokedAt) bad('Create a proposal link first.', 409);
+      if (!isEmail(v.data.recipient.email)) bad("Add the customer's email address first (Revise, then fill in Recipient email), or download the PDF and text it.", 409);
       const all = computeProposal(v.data);
-      const vars = { recipientName: v.data.recipient.name, firstName: v.data.recipient.name.split(' ')[0], companyName: v.data.company.name, title: v.data.title, number: p.number, link: `${siteUrl(req)}/proposal/${p.link.token}`, monthly: all.monthly ? money(all.monthly) : '', total: money(all.contractValue), validUntil: fmtDay(v.data.validUntil), message: String(b.message || '').slice(0, 3000) };
+      const vars = { recipientName: v.data.recipient.name, firstName: v.data.recipient.name.split(' ')[0], companyName: v.data.company.name, title: v.data.title, number: p.number, link: `${siteUrl(req)}/proposal/${p.link.token}`, ...(v.data.format === 'simple' ? { noun: 'quote', simple: true, perVisit: simplePerVisit(v.data) } : { noun: 'proposal', monthly: all.monthly ? money(all.monthly) : '', total: money(all.contractValue) }), validUntil: fmtDay(v.data.validUntil), message: String(b.message || '').slice(0, 3000) };
       const tmpl = b.reminder ? 'proposalReminder' : 'proposalDelivery';
       const t = templates[tmpl]({ business: d.settings.business, ...vars });
       if (b.preview) return json({ to: v.data.recipient.email, subject: t.subject, html: t.html, text: t.text, emailConfigured: mailer.configured });

@@ -65,27 +65,31 @@ const p = (t) => `<p style="margin:0 0 14px">${esc(t)}</p>`;
 const textOf = (lines) => lines.filter(Boolean).join('\n');
 
 export const templates = {
-  proposalDelivery: (x) => ({
-    subject: `Your proposal from ${x.business.name}: ${x.title}`,
-    html: layout({ business: x.business, preheader: `${x.title} for ${x.companyName || x.recipientName}`, body: [
-      p(`Hello ${x.firstName || x.recipientName},`),
-      x.message ? p(x.message) : p(`Thank you for the opportunity. Your proposal for ${x.companyName || 'your property'} is ready to review.`),
-      rows([['Proposal', `${x.number} · ${x.title}`], ['Monthly investment', x.monthly], ['Total contract value', x.total], ['Valid until', x.validUntil]]),
-      button(x.link, 'Review your proposal'),
-      p('You can read the full scope, download a PDF, and review and sign the agreement from that page. Reply to this email with any questions.'),
-      p(`${x.business.owner}\n${x.business.name}`),
-    ].join('') }),
-    text: textOf([`Hello ${x.firstName || x.recipientName},`, '', x.message || `Your proposal for ${x.companyName || 'your property'} is ready to review.`, '', `${x.number} · ${x.title}`, x.monthly && `Monthly investment: ${x.monthly}`, x.total && `Total contract value: ${x.total}`, x.validUntil && `Valid until: ${x.validUntil}`, '', `Review it here: ${x.link}`, '', x.business.owner, x.business.name]),
-  }),
+  proposalDelivery: (x) => {
+    const noun = x.noun || 'proposal';
+    const Noun = noun[0].toUpperCase() + noun.slice(1);
+    return {
+      subject: `Your ${noun} from ${x.business.name}: ${x.title}`,
+      html: layout({ business: x.business, preheader: `${x.title} for ${x.companyName || x.recipientName}`, body: [
+        p(`Hello ${x.firstName || x.recipientName},`),
+        x.message ? p(x.message) : p(`Thank you for the opportunity. Your ${noun} for ${x.companyName || 'your property'} is ready to review.`),
+        rows([[Noun, `${x.number} · ${x.title}`], ['Price', x.perVisit], ['Monthly investment', x.monthly], ['Total contract value', x.total], ['Valid until', x.validUntil]]),
+        button(x.link, `Review your ${noun}`),
+        p(x.simple ? 'You can read the details and download a PDF from that page. To go ahead, just reply to this email or give me a call.' : 'You can read the full scope, download a PDF, and review and sign the agreement from that page. Reply to this email with any questions.'),
+        p(`${x.business.owner}\n${x.business.name}`),
+      ].join('') }),
+      text: textOf([`Hello ${x.firstName || x.recipientName},`, '', x.message || `Your ${noun} for ${x.companyName || 'your property'} is ready to review.`, '', `${x.number} · ${x.title}`, x.perVisit && `Price: ${x.perVisit}`, x.monthly && `Monthly investment: ${x.monthly}`, x.total && `Total contract value: ${x.total}`, x.validUntil && `Valid until: ${x.validUntil}`, '', `Review it here: ${x.link}`, '', x.business.owner, x.business.name]),
+    };
+  },
   proposalReminder: (x) => ({
-    subject: `Reminder: your ${x.business.name} proposal (${x.number})`,
-    html: layout({ business: x.business, preheader: 'A quick reminder about your proposal', body: [
+    subject: `Reminder: your ${x.business.name} ${x.noun || 'proposal'} (${x.number})`,
+    html: layout({ business: x.business, preheader: `A quick reminder about your ${x.noun || 'proposal'}`, body: [
       p(`Hello ${x.firstName || x.recipientName},`),
-      p(`Just a reminder that your proposal for ${x.companyName || 'your property'} is ready whenever you are${x.validUntil ? `, and the pricing is held until ${x.validUntil}` : ''}.`),
-      button(x.link, 'Review your proposal'),
+      p(`Just a reminder that your ${x.noun || 'proposal'} for ${x.companyName || 'your property'} is ready whenever you are${x.validUntil ? `, and the pricing is held until ${x.validUntil}` : ''}.`),
+      button(x.link, `Review your ${x.noun || 'proposal'}`),
       p(`${x.business.owner}\n${x.business.name}`),
     ].join('') }),
-    text: textOf([`Hello ${x.firstName || x.recipientName},`, '', `A reminder that your proposal (${x.number}) is ready${x.validUntil ? `, with pricing held until ${x.validUntil}` : ''}.`, x.link, '', x.business.owner]),
+    text: textOf([`Hello ${x.firstName || x.recipientName},`, '', `A reminder that your ${x.noun || 'proposal'} (${x.number}) is ready${x.validUntil ? `, with pricing held until ${x.validUntil}` : ''}.`, x.link, '', x.business.owner]),
   }),
   ownerSigned: (x) => ({
     subject: `New Contract Signed — ${x.companyName || x.customerName} | ${x.business.name}`,

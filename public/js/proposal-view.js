@@ -53,6 +53,7 @@ function render() {
     app.innerHTML = `<div class="pv-hero"><span class="pv-status warn">Being updated</span><h1>${esc(p.title)}</h1><p>This proposal is being revised. You'll receive the updated version shortly.</p><div class="pv-actions" style="background:none;padding:18px 0">${contact}</div></div>`;
     return;
   }
+  if (p.format === 'simple') return renderSimple(p, s, contact);
   const first = (p.recipient?.name || '').split(' ')[0];
   const badge = { signed: ['Signed', ''], open: ['Ready for your review', ''], expired: ['Expired', 'warn'], void: ['Withdrawn', 'bad'], declined: ['Declined', 'bad'] }[s.state] || ['', ''];
   const term = p.programs.map((g) => g.months).filter(Boolean);
@@ -105,6 +106,46 @@ function render() {
       <h2>${s.state === 'signed' ? 'Agreement signed' : 'Acceptance and signature'}</h2>
       <p>${s.state === 'signed' ? `Signed ${esc(fmtDate(s.signedAt))}. Thank you for choosing ${esc(b.name)}. A copy of the executed agreement is available below.` : s.canSign ? (s.onlineSigning ? 'When you are ready, review and sign the agreement securely through DocuSign. You will first confirm your email address.' : `${esc(b.owner)} will send this agreement to you for signature through DocuSign. Reply or call with any questions.`) : 'This agreement is not open for signing.'}</p>
       <div class="pv-actions" style="background:none;padding:6px 0 0">${s.canSign && s.onlineSigning ? '<button class="btn primary" data-sign>Review and Sign Agreement</button>' : ''}${pdfBtn}${contact}</div>
+    </div>
+    <p class="pv-foot">${esc(b.name)} · ${esc(b.serviceAreas || '')} · <a href="${esc(b.website)}">${esc((b.website || '').replace(/^https?:\/\//, ''))}</a></p>`;
+}
+
+// One-page quote: summary, dates, frequency, scope and per-visit price. Accepted by phone, text or email.
+function renderSimple(p, s, contact) {
+  const b = p.business || {};
+  document.getElementById('num').textContent = p.number ? `Quote ${p.number}` : '';
+  const first = (p.recipient?.name || '').split(' ')[0];
+  const badge = { signed: ['Accepted', ''], open: ['Ready for your review', ''], expired: ['Expired', 'warn'], void: ['Withdrawn', 'bad'], declined: ['Declined', 'bad'] }[s.state] || ['', ''];
+  const addr = [p.property.address, [p.property.city, p.property.state].filter(Boolean).join(', ') + (p.property.zip ? ` ${p.property.zip}` : '')].map((x) => (x || '').trim()).filter(Boolean).join(', ');
+  const pdfBtn = `<a class="btn" href="/api/p/${encodeURIComponent(token)}/pdf?download=1">Download PDF</a>`;
+  const tel = (b.phone || '').replace(/[^\d+]/g, '');
+  const callBtn = tel ? `<a class="btn primary" href="tel:${esc(tel)}">Call ${esc(b.phone)}</a><a class="btn" href="sms:${esc(tel)}">Text</a>` : '';
+  const sec = (title, body) => `<section class="pv"><h2>${esc(title)}</h2>${body}</section>`;
+  const block = (g) => `
+    <div class="pv-cols" style="margin-bottom:14px">
+      <div><div class="lbl">Service starts</div><strong>${esc(fmtDate(g.startDate) || 'To be scheduled')}</strong></div>
+      <div><div class="lbl">Service ends</div><strong>${esc(fmtDate(g.endDate) || 'To be scheduled')}</strong></div>
+      <div><div class="lbl">Visit frequency</div><strong>${esc(g.frequency || 'As scheduled')}</strong></div>
+    </div>
+    ${g.description ? paras(g.description) : ''}
+    <div class="pv-cols" style="margin:6px 0 0"><div><div class="lbl">Scope of work</div></div></div>
+    <ul class="scope">${g.scope.map((i) => `<li><div class="nm">${esc(i.name)}${i.frequency ? ` <span class="pv-muted" style="font-weight:400">(${esc(i.frequency)})</span>` : ''}</div>${i.description ? `<div class="pv-muted">${esc(i.description)}</div>` : ''}</li>`).join('')}</ul>
+    <div class="pv-box">${(g.prices.length ? g.prices : [{ label: 'Per visit', cents: null, detail: '' }]).map((x, i) => `<div class="l"><span>${i ? esc(x.label) : `<strong style="font:600 15px Instrument,sans-serif">${esc(x.label)}</strong>`}${x.detail ? ` <span class="pv-muted">· ${esc(x.detail)}</span>` : ''}</span><strong>${money(x.cents, { blank: 'To be confirmed' })}</strong></div>`).join('')}
+      ${g.taxNote ? `<div class="l pv-muted"><span>${esc(g.taxNote)}</span><span></span></div>` : ''}</div>`;
+  app.innerHTML = `
+    <div class="pv-hero">
+      ${badge[0] ? `<span class="pv-status ${badge[1]}">${esc(badge[0])}</span>` : ''}
+      ${first ? `<p class="hello">Hello ${esc(first)},</p>` : ''}
+      <h1>${esc(p.title)}</h1>
+      <p>Prepared for ${esc(p.company?.name || p.recipient?.name || '')}${addr ? ` · ${esc(addr)}` : ''}${p.validUntil && s.state === 'open' ? ` · valid until ${esc(fmtDate(p.validUntil))}` : ''}</p>
+    </div>
+    ${s.state === 'expired' ? '<p class="pv-status warn">The pricing in this quote has expired. Please contact Curb Appeal for an updated quote.</p>' : ''}
+    ${p.intro ? sec('Executive Summary', paras(p.intro)) : ''}
+    ${p.programs.map((g) => sec(p.programs.length > 1 ? g.name || 'Service' : 'Your Service', block(g))).join('')}
+    <div class="pv-sign">
+      <h2>${s.state === 'signed' ? 'Thank you!' : 'Ready to get started?'}</h2>
+      <p>${s.state === 'signed' ? `You're on the schedule. ${esc(b.owner || '')} will be in touch before the first visit.` : `Just call or text ${esc(b.owner || 'us')}${b.phone ? ` at ${esc(b.phone)}` : ''}, or reply to the email this came in.`}</p>
+      <div class="pv-actions" style="background:none;padding:6px 0 0">${s.state === 'signed' ? '' : callBtn}${pdfBtn}${contact}</div>
     </div>
     <p class="pv-foot">${esc(b.name)} · ${esc(b.serviceAreas || '')} · <a href="${esc(b.website)}">${esc((b.website || '').replace(/^https?:\/\//, ''))}</a></p>`;
 }

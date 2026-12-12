@@ -122,6 +122,15 @@ The 3.5 × 8.5 in *Franklin neighbor quote* door hanger is a fixed design rather
 
 *Apparel* cards hold the Custom Ink art: the traditional logo (with Franklin · Brentwood · Nashville) for a quarter zip (left chest, 4 in, embroidery) and a sweatshirt left chest (3.75 in, screen print), the logo with Franklin, TN for a hat front (4 in, embroidery) and a sweatshirt back (11 in: the Bernese over the script logo, Franklin · Brentwood · Nashville, the services and contact line). Each comes as a transparent 600 dpi PNG (what Custom Ink's uploader takes most reliably) and a vector PDF, both at actual size, every letter converted to outlines and only solid colours (logo green #1C4229; the back adds black, rust and cream for the dog). Every design also has a white-logo copy for dark garments (`-white` files). Rebuild them with `node scripts/render-apparel.cjs`; it also writes the SVG sources to `brand/apparel/`.
 
+## Simple one-page quotes
+
+Every quote has a format, chosen when you create it (Simple is the default) and switchable at the top of the editor while it is a draft:
+
+- **Simple one-page quote:** the executive summary, then start and end dates, visit frequency, the scope of work (each line and its description) and the per-visit price. No monthly payment, contract value, terms or signature page. The PDF is always one page; long text steps the type down until it fits.
+- **Full proposal:** the complete ten-section proposal with payments, contract value, terms and DocuSign signing.
+
+How the simple quote is worked out from the lines (`simpleQuote` in `public/js/proposal-calc.js`): the per-visit price is the sum of the unit prices of the lines billed "In program price" that share a frequency (included lines add nothing; a percent discount comes off; a dollar discount gets its own line). Lines with different frequencies each get their own price row, one-time lines show as "One time", and optional lines are left off. The customer's email address is optional, since you can text the PDF. A simple quote has no signature page: when the customer says yes, move the deal to Confirmed (it never triggers the "unsigned proposal" warning). To get a signature, choose Revise and switch to Full proposal.
+
 ## Drafts and updates
 
 - **Every form keeps what you type.** New prospect, new or edited records, activities and new quotes are saved as a draft in your browser while you type. If the form closes, an error appears or the page reloads, reopen the same form: it shows "Restored what you typed" with a *Start over* option. A draft is cleared once the form saves, and drafts older than 14 days are dropped. If saving a new prospect fails partway, press Save again: steps that already saved are not repeated, so no duplicates are created.

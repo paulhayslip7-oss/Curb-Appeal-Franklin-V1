@@ -192,12 +192,13 @@ export async function newQuote(pre = {}) {
     { name: 'accountId', label: 'Customer or prospect', type: 'select', value: pre.accountId || '', options: accs, span: 'full' },
     { name: 'newName', label: 'New company name', span: 'full', hint: 'Only if creating a new one.' },
     { name: 'newKind', label: 'New company classification', type: 'select', options: [['commercial', 'Commercial'], ['residential', 'Residential']] },
+    { name: 'format', label: 'Format', type: 'select', value: 'simple', options: [['simple', 'Simple one-page quote (dates, frequency, scope, per-visit price)'], ['full', 'Full proposal (payments, contract value, terms, signature)']], span: 'full' },
     { name: 'kind', label: 'Pricing model', type: 'select', value: 'seasonal', options: [['seasonal', 'Seasonal maintenance agreement'], ['annual', 'Annual maintenance agreement'], ['monthly', 'Fixed monthly maintenance agreement'], ['retainer', 'Monthly handyman retainer'], ['hourly', 'Hourly handyman services'], ['one_time', 'One-time project'], ['per_service', 'Per-service pricing']] },
-    { name: 'title', label: 'Proposal title', span: 'full', value: 'Property Maintenance Proposal' },
+    { name: 'title', label: 'Title', span: 'full', value: '', hint: 'Leave blank for "Service Quote" (simple) or "Property Maintenance Proposal" (full).' },
   ];
   const rec = await formModal('New quote / proposal', fields, async (v) => {
     if (!v.accountId && !v.newName) throw new Error('Choose a customer, or enter a new company name.');
-    return (await api('POST', '/api/crm/proposals', { accountId: v.accountId || null, newAccount: v.accountId ? null : { name: v.newName, kind: v.newKind }, kind: v.kind, title: v.title, dealId: pre.dealId })).record;
+    return (await api('POST', '/api/crm/proposals', { accountId: v.accountId || null, newAccount: v.accountId ? null : { name: v.newName, kind: v.newKind }, kind: v.kind, format: v.format, title: v.title, dealId: pre.dealId })).record;
   }, { submit: 'Create draft', draft: 'quote:new' });
   if (rec) { await reload(); location.hash = `#/proposals/${rec.id}`; }
 }
