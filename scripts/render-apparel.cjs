@@ -122,11 +122,11 @@ function sweatshirtBack() {
   parts.push(place(sc, (W - sc.width) / 2, scriptBase));
   parts.push(`<g transform="translate(${((W - dog.w * ds) / 2).toFixed(2)} 0) scale(${ds.toFixed(4)})">${dog.svg}</g>`);
   let y = scriptBase + sb.bottom + 0.42 * IN;
-  // FRANKLIN, TENNESSEE with rules.
-  const tag = text('sans', 'FRANKLIN, TENNESSEE', 0.36 * IN, { tracking: 0.24 }); const tb = inkBox('sans', 'FRANKLIN, TENNESSEE', 0.36 * IN);
-  y += -tb.top; const tx = (W - tag.width) / 2; parts.push(place(tag, tx, y));
-  const ry = y - (-tb.top) / 2;
-  parts.push(`<g stroke="${INK.green}" stroke-width="2.6"><line x1="${(0.55 * IN).toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(tx - 0.3 * IN).toFixed(1)}" y2="${ry.toFixed(1)}"/><line x1="${(tx + tag.width + 0.3 * IN).toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(W - 0.55 * IN).toFixed(1)}" y2="${ry.toFixed(1)}"/></g>`);
+  // FRANKLIN · BRENTWOOD · NASHVILLE, as in the logo: tracked caps, 92% of the script's width.
+  const tagText = 'FRANKLIN · BRENTWOOD · NASHVILLE';
+  const tprobe = text('sans', tagText, 100, { tracking: 0.18 }); const tsize = 100 * (sw * 0.92) / tprobe.width;
+  const tag = text('sans', tagText, tsize, { tracking: 0.18 }); const tb = inkBox('sans', tagText, tsize);
+  y += -tb.top; parts.push(place(tag, (W - tag.width) / 2, y));
   y += tb.bottom + 0.75 * IN;
   // Services, stacked, in the serif caps.
   const services = ['LAWN MOWING', 'BED MAINTENANCE', 'HEDGE & SHRUB TRIMMING', 'MULCH', 'AERATION & OVERSEEDING', 'LEAF REMOVAL', 'SEASONAL CLEANUPS'];

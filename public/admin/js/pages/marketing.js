@@ -37,7 +37,7 @@ const ITEMS = [
 ITEMS.push(...ITEMS.filter((it) => it.id.startsWith('apparel-')).map((it) => ({
   ...it, id: `${it.id}-white`, title: `${it.title} · white logo`,
   ink: it.id === 'apparel-sweatshirt-back'
-    ? 'The same back with the logo, Franklin line, services and contact line in white, for a dark sweatshirt. The Bernese keeps its black, rust and cream (four inks: white, black, rust, cream). Upload the PNG to the full back.'
+    ? 'The same back with the logo, Franklin · Brentwood · Nashville line, services and contact line in white, for a dark sweatshirt. The Bernese keeps its black, rust and cream (four inks: white, black, rust, cream). Upload the PNG to the full back.'
     : 'The same art with the logo in white, for dark colours (navy, charcoal, black, forest green). One colour: white. Upload the PNG.',
 })));
 
